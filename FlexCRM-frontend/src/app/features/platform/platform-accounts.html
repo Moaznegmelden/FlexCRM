@@ -1,0 +1,197 @@
+<main class="platform-page">
+  <header class="platform-header">
+    <a class="platform-brand" routerLink="/platform" aria-label="FlexCRM Platform home">
+      <span class="platform-brand-mark"><img src="/assets/flexcrm-logo.png" alt="FlexCRM" /></span>
+      <span>Platform</span>
+    </a>
+    <a class="back-link" routerLink="/platform">Back to Platform Console</a>
+  </header>
+
+  @if (sessionStatus() === 'loading') {
+    <section class="platform-card"><p>Checking your Platform session…</p></section>
+  } @else if (sessionStatus() === 'unavailable') {
+    <section class="platform-card"><h1>Platform accounts unavailable</h1><p>Start the FlexCRM backend, then refresh this page.</p></section>
+  } @else if (platformUser(); as account) {
+    <section class="platform-welcome">
+      <span class="platform-eyebrow">Platform access</span>
+      <h1>Accounts and support</h1>
+      <p>Create internal Platform Staff accounts and help a customer workspace create an employee account.</p>
+    </section>
+
+    @if (pageError()) {
+      <div class="notice error-notice" role="alert">{{ pageError() }}</div>
+    }
+
+    @if (loadingData()) {
+      <div class="notice">Loading account and workspace information…</div>
+    }
+
+    <div class="account-grid">
+      @if (canManagePlatformUsers()) {
+        <section class="platform-card account-section">
+          <div class="section-heading">
+            <div>
+              <span class="platform-eyebrow">FlexCRM team</span>
+              <h2>Create Platform Staff account</h2>
+            </div>
+            <span class="section-count">{{ platformUsers().length }} accounts</span>
+          </div>
+          <p class="section-intro">This account is for someone working with you on FlexCRM itself. It does not get Owner access automatically.</p>
+
+          <form #staffNgForm="ngForm" (ngSubmit)="submitPlatformStaff(staffNgForm)" novalidate>
+            <div class="field-pair">
+              <label>
+                <span>First name</span>
+                <input name="staffFirstName" [(ngModel)]="staffForm.firstName" required maxlength="100" autocomplete="given-name" />
+              </label>
+              <label>
+                <span>Last name</span>
+                <input name="staffLastName" [(ngModel)]="staffForm.lastName" required maxlength="100" autocomplete="family-name" />
+              </label>
+            </div>
+            <label>
+              <span>Work email</span>
+              <input name="staffEmail" type="email" [(ngModel)]="staffForm.email" required maxlength="254" autocomplete="email" />
+            </label>
+            <label>
+              <span>Temporary password</span>
+              <input name="staffPassword" type="password" [(ngModel)]="staffForm.password" required minlength="12" maxlength="72" autocomplete="new-password" />
+              <small>At least 12 characters. Share it with the staff member securely.</small>
+            </label>
+
+            <fieldset class="permission-picker">
+              <legend>Platform permissions</legend>
+              @for (option of availablePlatformPermissions(); track option.key) {
+                <label class="permission-option">
+                  <input
+                    type="checkbox"
+                    [checked]="staffForm.permissions.includes(option.key)"
+                    (change)="togglePlatformPermission(option.key, $any($event.target).checked)" />
+                  <span>
+                    <strong>{{ option.label }}</strong>
+                    <small>{{ option.description }}</small>
+                  </span>
+                </label>
+              }
+            </fieldset>
+
+            @if (staffError()) { <p class="form-message error-notice" role="alert">{{ staffError() }}</p> }
+            @if (staffSuccess()) { <p class="form-message success-notice" role="status">{{ staffSuccess() }}</p> }
+
+            <button class="primary-button" type="submit" [disabled]="creatingStaff() || staffNgForm.invalid || staffForm.permissions.length === 0">
+              {{ creatingStaff() ? 'Creating account…' : 'Create Platform Staff account' }}
+            </button>
+          </form>
+
+          <div class="account-list">
+            <h3>Platform accounts</h3>
+            @if (platformUsers().length === 0) {
+              <p class="empty-state">No Platform accounts are available.</p>
+            } @else {
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Name</th><th>Email</th><th>Access</th></tr></thead>
+                  <tbody>
+                    @for (user of platformUsers(); track user.id) {
+                      <tr>
+                        <td>{{ user.firstName }} {{ user.lastName }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>
+                          @if (user.owner) { <span class="role-badge owner-badge">Owner</span> }
+                          @else { <span class="role-badge">Platform Staff</span> }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (canSupportTenantUsers()) {
+        <section class="platform-card account-section">
+          <div class="section-heading">
+            <div>
+              <span class="platform-eyebrow">Customer support</span>
+              <h2>Create an employee account for a company</h2>
+            </div>
+            <span class="section-count">Support access</span>
+          </div>
+          <p class="section-intro">This is only for adding an employee to a company that already exists. It does not create or implement a new company.</p>
+          <p class="implementation-shortcut">Setting up a new customer? <a routerLink="/platform/companies/new">Start Company implementation</a>.</p>
+
+          <form #supportNgForm="ngForm" (ngSubmit)="submitSupportUser(supportNgForm)" novalidate>
+            <label>
+              <span>Company workspace</span>
+              <select
+                name="tenantId"
+                [(ngModel)]="supportForm.tenantId"
+                (ngModelChange)="onTenantChanged($event)"
+                required>
+                <option value="">Choose a company</option>
+                @for (tenant of activeTenants(); track tenant.id) {
+                  <option [value]="tenant.id">{{ tenant.name }} · {{ tenant.slug }}</option>
+                }
+              </select>
+              @if (tenants().length === 0 && !loadingData()) {
+                <small>No active company workspaces were found.</small>
+              }
+            </label>
+
+            <label>
+              <span>Company role</span>
+              <select name="roleKey" [(ngModel)]="supportForm.roleKey" required [disabled]="tenantRoles().length === 0">
+                <option value="">Choose a role</option>
+                @for (role of tenantRoles(); track role.roleKey) {
+                  <option [value]="role.roleKey">{{ role.title }}</option>
+                }
+              </select>
+            </label>
+
+            <div class="field-pair">
+              <label>
+                <span>First name</span>
+                <input name="employeeFirstName" [(ngModel)]="supportForm.firstName" required maxlength="100" autocomplete="given-name" />
+              </label>
+              <label>
+                <span>Last name</span>
+                <input name="employeeLastName" [(ngModel)]="supportForm.lastName" required maxlength="100" autocomplete="family-name" />
+              </label>
+            </div>
+            <label>
+              <span>Work email</span>
+              <input name="employeeEmail" type="email" [(ngModel)]="supportForm.email" required maxlength="254" autocomplete="email" />
+            </label>
+            <label>
+              <span>Temporary password</span>
+              <input name="employeePassword" type="password" [(ngModel)]="supportForm.password" required minlength="8" maxlength="72" autocomplete="new-password" />
+              <small>The company employee signs in with this company’s workspace address.</small>
+            </label>
+
+            @if (supportError()) { <p class="form-message error-notice" role="alert">{{ supportError() }}</p> }
+            @if (supportSuccess()) { <p class="form-message success-notice" role="status">{{ supportSuccess() }}</p> }
+
+            <button class="primary-button" type="submit" [disabled]="creatingSupportUser() || supportNgForm.invalid || tenantRoles().length === 0">
+              {{ creatingSupportUser() ? 'Creating employee…' : 'Create company employee account' }}
+            </button>
+          </form>
+        </section>
+      }
+
+      @if (!canManagePlatformUsers() && !canSupportTenantUsers()) {
+        <section class="platform-card">
+          <h2>Access is not assigned</h2>
+          <p>Your Platform account does not have permission to manage Platform accounts or create customer employee accounts.</p>
+        </section>
+      }
+    </div>
+  } @else {
+    <section class="platform-card">
+      <h1>Platform access required</h1>
+      <p>Sign in with a Platform account to manage these accounts.</p>
+      <a routerLink="/login">Go to sign in</a>
+    </section>
+  }
+</main>

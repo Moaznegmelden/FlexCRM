@@ -1,0 +1,84 @@
+<main class="directory-page tasks-page">
+  <header class="directory-heading">
+    <div>
+      <span class="page-eyebrow">Work management</span>
+      <h1>Tasks</h1>
+      <p>Plan follow-ups, assign ownership, and keep work tied to the customer record.</p>
+    </div>
+    <div class="task-summary">
+      <div><span>Open</span><strong>{{ openCount() }}</strong></div>
+      <div class="overdue"><span>Overdue</span><strong>{{ overdueCount() }}</strong></div>
+      <div><span>Completed</span><strong>{{ completedCount() }}</strong></div>
+    </div>
+  </header>
+
+  @if (error()) { <div class="directory-message error" role="alert">{{ error() }}</div> }
+  @if (success()) { <div class="directory-message success" role="status">{{ success() }}</div> }
+
+  @if (hasPermission('tasks.create') || editingId()) {
+    <section class="directory-panel">
+      <div class="directory-panel-heading">
+        <div><h2>{{ editingId() ? 'Edit task' : 'Schedule a task' }}</h2><p>Set the deadline and owner. Link the task to a Lead, Contact, or Deal when it belongs to a customer workflow.</p></div>
+      </div>
+      <form class="directory-form task-form" #taskForm="ngForm" (ngSubmit)="submit(taskForm)">
+        <label class="field wide"><span>Subject</span><input name="title" [(ngModel)]="form.title" required maxlength="200" placeholder="Call customer about the proposal" /></label>
+        <label class="field"><span>Due date</span><input name="dueDate" type="date" [(ngModel)]="form.dueDate" required /></label>
+        <label class="field"><span>Priority</span><select name="priority" [(ngModel)]="form.priority"><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option></select></label>
+        <label class="field"><span>Assigned to</span><select name="assignedToUserId" [(ngModel)]="form.assignedToUserId" required><option value="">Choose an employee</option>@for (assignee of assignees(); track assignee.id) { <option [value]="assignee.id">{{ assignee.firstName }} {{ assignee.lastName }} · {{ assignee.email }}</option> }</select></label>
+        <label class="field"><span>Related record</span><select name="targetType" [ngModel]="form.targetType" (ngModelChange)="changeTargetType($event)"><option value="NONE">No linked record</option>@if (hasPermission('leads.read')) { <option value="LEAD">Lead</option> }@if (hasPermission('contacts.read')) { <option value="CONTACT">Contact</option> }@if (hasPermission('deals.read')) { <option value="DEAL">Deal</option> }</select></label>
+        @if (form.targetType !== 'NONE') {
+          <label class="field"><span>{{ form.targetType === 'LEAD' ? 'Lead' : form.targetType === 'CONTACT' ? 'Contact' : 'Deal' }}</span><select name="targetId" [(ngModel)]="form.targetId" required><option value="">Choose a record</option>@for (target of targetOptions(); track target.id) { <option [value]="target.id">{{ target.label }}</option> }</select></label>
+        }
+        <label class="field wide"><span>Notes</span><textarea name="description" [(ngModel)]="form.description" maxlength="2000" rows="3" placeholder="Details the assignee needs before completing this task."></textarea></label>
+        <div class="directory-form-actions">
+          @if (editingId()) { <button class="directory-button secondary" type="button" (click)="cancel(taskForm)">Cancel</button> }
+          <button class="directory-button primary" type="submit" [disabled]="saving() || taskForm.invalid || (editingId() ? !hasPermission('tasks.update') : !hasPermission('tasks.create'))">{{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Create task' }}</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="directory-panel records-panel">
+    <div class="records-toolbar">
+      <div><h2>Task list <span>{{ filteredTasks().length }}</span></h2><p>Open work stays visible until it is completed or cancelled. Past due tasks remain here for follow-up.</p></div>
+      <div class="records-tools">
+        <input aria-label="Search tasks" [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Search tasks" />
+        <button class="directory-button secondary" type="button" (click)="loadTasks()" [disabled]="loading()">Refresh</button>
+      </div>
+    </div>
+    <div class="task-filters" role="group" aria-label="Filter tasks">
+      <button type="button" [class.active]="filter() === 'OPEN'" (click)="filter.set('OPEN')">Open <span>{{ openCount() }}</span></button>
+      <button type="button" [class.active]="filter() === 'OVERDUE'" (click)="filter.set('OVERDUE')">Overdue <span>{{ overdueCount() }}</span></button>
+      <button type="button" [class.active]="filter() === 'MY_TASKS'" (click)="filter.set('MY_TASKS')">Assigned to me</button>
+      <button type="button" [class.active]="filter() === 'COMPLETED'" (click)="filter.set('COMPLETED')">Completed <span>{{ completedCount() }}</span></button>
+      <button type="button" [class.active]="filter() === 'ALL'" (click)="filter.set('ALL')">All tasks</button>
+    </div>
+
+    @if (loading()) { <div class="directory-state">Loading tasks…</div> }
+    @else if (filteredTasks().length === 0) {
+      <div class="directory-state"><strong>{{ tasks().length ? 'No tasks match this view' : 'No tasks have been scheduled yet' }}</strong><span>{{ tasks().length ? 'Try another filter or search.' : 'Create a task above to plan a call, email, meeting, or other follow-up.' }}</span></div>
+    } @else {
+      <div class="directory-table-wrap"><table class="directory-table tasks-table"><thead><tr><th>Task</th><th>Related to</th><th>Due date</th><th>Priority</th><th>Owner</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        @for (task of filteredTasks(); track task.id) {
+          <tr [class.task-overdue]="isOverdue(task)">
+            <td><strong>{{ task.title }}</strong><small>{{ task.description || 'Created by ' + task.createdByName }}</small></td>
+            <td>{{ task.targetName || 'General task' }}<small>{{ task.targetType || 'Workspace' }}</small></td>
+            <td><strong>{{ formatDate(task.dueDate) }}</strong>@if (isOverdue(task)) { <small class="overdue-label">Overdue</small> }</td>
+            <td><span class="task-priority" [class]="task.priority.toLowerCase()">{{ task.priority }}</span></td>
+            <td>{{ task.assignedToName }}</td>
+            <td><span class="task-status" [class]="task.status.toLowerCase()">{{ task.status.replace('_', ' ') }}</span></td>
+            <td class="row-actions task-actions">
+              @if (hasPermission('tasks.update')) {
+                <select aria-label="Update task status" [value]="task.status" (change)="changeStatus(task, $any($event.target).value)">
+                  <option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+                </select>
+                @if (task.status !== 'CANCELLED') { <button type="button" (click)="edit(task)">Edit</button> }
+              }
+              @if (hasPermission('tasks.delete')) { <button type="button" class="danger-action" (click)="remove(task)">Delete</button> }
+            </td>
+          </tr>
+        }
+      </tbody></table></div>
+    }
+  </section>
+</main>

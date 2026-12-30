@@ -1,0 +1,66 @@
+<main class="auth-page">
+  <section class="auth-card onboarding-card" aria-labelledby="registration-title">
+    <div class="auth-brand">
+      <img src="/assets/flexcrm-logo.png" alt="FlexCRM" />
+    </div>
+
+    <div class="auth-content">
+      <span class="auth-eyebrow">Start your workspace</span>
+      <h1 id="registration-title">Create your company account</h1>
+      <p class="auth-intro">Set up your workspace and its first administrator.</p>
+
+      <form #registrationForm="ngForm" (ngSubmit)="submit(registrationForm)" novalidate>
+        <fieldset [disabled]="submitting()">
+          <legend>Company details</legend>
+          <label>
+            <span>Company name</span>
+            <input name="companyName" [(ngModel)]="form.companyName" required maxlength="200" autocomplete="organization" />
+          </label>
+          <label>
+            <span>Workspace address</span>
+            <div class="slug-field">
+              <input name="tenantSlug" [(ngModel)]="form.tenantSlug" (blur)="updateSlug()" required minlength="3" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]" autocomplete="off" />
+              <span>.flexcrm</span>
+            </div>
+            @if (registrationForm.controls['tenantSlug']?.touched && registrationForm.controls['tenantSlug']?.invalid) {
+              <small class="field-error">Use 3–100 English letters, numbers, or hyphens.</small>
+            }
+          </label>
+        </fieldset>
+
+        <fieldset [disabled]="submitting()">
+          <legend>First administrator</legend>
+          <div class="field-pair">
+            <label>
+              <span>First name</span>
+              <input name="firstName" [(ngModel)]="form.firstName" required maxlength="100" autocomplete="given-name" />
+            </label>
+            <label>
+              <span>Last name</span>
+              <input name="lastName" [(ngModel)]="form.lastName" required maxlength="100" autocomplete="family-name" />
+            </label>
+          </div>
+          <label>
+            <span>Work email</span>
+            <input name="email" type="email" [(ngModel)]="form.email" required maxlength="254" autocomplete="email" />
+          </label>
+          <label>
+            <span>Password</span>
+            <input name="password" type="password" [(ngModel)]="form.password" required minlength="8" maxlength="72" autocomplete="new-password" />
+            <small>Use at least 8 characters.</small>
+          </label>
+        </fieldset>
+
+        @if (errorMessage()) {
+          <p class="auth-error" role="alert">{{ errorMessage() }}</p>
+        }
+
+        <button class="auth-submit" type="submit" [disabled]="submitting() || registrationForm.invalid">
+          {{ submitting() ? 'Creating workspace…' : 'Create company account' }}
+        </button>
+      </form>
+
+      <p class="auth-switch">Already have an account? <a routerLink="/login">Sign in</a></p>
+    </div>
+  </section>
+</main>

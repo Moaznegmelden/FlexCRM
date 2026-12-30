@@ -1,0 +1,26 @@
+:host { display: block; min-height: 0; flex: 1; }
+.tasks-page { color: var(--ink); }
+.task-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.task-summary div { display: grid; min-width: 84px; gap: 5px; padding: 9px 13px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); text-align: center; }
+.task-summary span { color: var(--muted); font-size: 9px; }
+.task-summary strong { color: var(--ink); font-size: 17px; }
+.task-summary .overdue strong { color: #a63e32; }
+.task-form textarea { width: 100%; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #fff; font: inherit; font-size: 11px; resize: vertical; }
+.task-filters { display: flex; flex-wrap: wrap; gap: 7px; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+.task-filters button { padding: 7px 10px; border: 1px solid transparent; border-radius: 8px; color: var(--muted); background: transparent; cursor: pointer; font: inherit; font-size: 10px; font-weight: 650; }
+.task-filters button.active { border-color: #cce4d8; color: var(--brand-strong); background: var(--brand-wash); }
+.task-filters span { margin-left: 4px; }
+.tasks-table { min-width: 1030px; }
+.tasks-table td { vertical-align: middle; white-space: normal; }
+.task-overdue td:nth-child(3) strong,.overdue-label { color: #a63e32 !important; }
+.task-priority,.task-status { display: inline-flex; padding: 4px 8px; border-radius: 999px; background: #eff4f1; color: #52675c; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.task-priority.high { color: #8b423a; background: #fff0ed; }
+.task-priority.normal { color: #315e91; background: #edf5ff; }
+.task-priority.low { color: #52675c; background: #eff4f1; }
+.task-status.open { color: #315e91; background: #edf5ff; }
+.task-status.in_progress { color: #73520c; background: #fff7e4; }
+.task-status.completed { color: #176548; background: #e8f5ec; }
+.task-status.cancelled { color: #68756e; background: #eff2f0; }
+.task-actions { min-width: 270px; align-items: center; }
+.task-actions select { max-width: 120px; height: 28px; padding: 0 6px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink-soft); background: #fff; font: inherit; font-size: 9px; }
+@media (max-width: 700px) { .task-summary { justify-content: flex-start; }.task-summary div { min-width: 72px; padding: 7px 9px; }.task-filters { padding: 10px; }.task-filters button { padding: 6px 7px; } }

@@ -1,0 +1,192 @@
+<section class="team-page">
+  @if (sessionStatus() === 'unavailable') {
+    <div class="page-message error-message" role="alert">Workspace access could not be loaded. Check that the backend is running, then refresh.</div>
+  } @else if (loading()) {
+    <div class="page-message">Loading your company team and roles…</div>
+  } @else if (!canReadEmployees() && !canReadRoles()) {
+    <div class="page-message">
+      <h1>Team access is not assigned</h1>
+      <p>Your company role does not have permission to view employees or roles.</p>
+    </div>
+  } @else {
+    <header class="team-heading">
+      <div>
+        <span class="page-eyebrow">Company administration</span>
+        <h1>Team &amp; access</h1>
+        <p>Manage company employees and decide what each company title can access.</p>
+      </div>
+      <span class="team-count">{{ employees().length }} employees</span>
+    </header>
+
+    <nav class="team-tabs" aria-label="Team management sections">
+      @if (canReadEmployees()) {
+        <button type="button" [class.active]="activeTab() === 'employees'" (click)="selectTab('employees')">Employees</button>
+      }
+      @if (canReadRoles()) {
+        <button type="button" [class.active]="activeTab() === 'roles'" (click)="selectTab('roles')">Roles &amp; permissions</button>
+      }
+    </nav>
+
+    @if (errorMessage()) {
+      <div class="page-message error-message" role="alert">{{ errorMessage() }}</div>
+    }
+
+    @if (activeTab() === 'employees' && canReadEmployees()) {
+      <div class="employee-layout">
+        @if (canManageEmployees()) {
+          <section class="team-card employee-form-card">
+            <div class="card-heading">
+              <div>
+                <span class="page-eyebrow">Invite to workspace</span>
+                <h2>Create employee account</h2>
+              </div>
+            </div>
+            <p class="section-copy">Create a company login and assign one of this company’s configured roles.</p>
+
+            <form #employeeNgForm="ngForm" (ngSubmit)="submitEmployee(employeeNgForm)" novalidate>
+              <div class="field-pair">
+                <label><span>First name</span><input name="firstName" [(ngModel)]="employeeForm.firstName" required maxlength="100" autocomplete="given-name" /></label>
+                <label><span>Last name</span><input name="lastName" [(ngModel)]="employeeForm.lastName" required maxlength="100" autocomplete="family-name" /></label>
+              </div>
+              <label><span>Work email</span><input name="email" type="email" [(ngModel)]="employeeForm.email" required maxlength="254" autocomplete="email" /></label>
+              <label><span>Temporary password</span><input name="password" type="password" [(ngModel)]="employeeForm.password" required minlength="8" maxlength="72" autocomplete="new-password" /><small>At least 8 characters. Share it with the employee securely.</small></label>
+              <label>
+                <span>Company title</span>
+                <select name="roleKey" [(ngModel)]="employeeForm.roleKey" required>
+                  <option value="">Choose a title</option>
+                  @for (role of roles(); track role.roleKey) {
+                    <option [value]="role.roleKey">{{ role.title }}</option>
+                  }
+                </select>
+              </label>
+              @if (employeeSuccess()) { <p class="inline-success" role="status">{{ employeeSuccess() }}</p> }
+              <button class="primary-button" type="submit" [disabled]="savingEmployee() || employeeNgForm.invalid || roles().length === 0">
+                {{ savingEmployee() ? 'Creating account…' : 'Create employee' }}
+              </button>
+            </form>
+          </section>
+        }
+
+        <section class="team-card employee-list-card">
+          <div class="card-heading">
+            <div>
+              <span class="page-eyebrow">Workspace directory</span>
+              <h2>Company employees</h2>
+            </div>
+            <span class="count-pill">{{ employees().length }} accounts</span>
+          </div>
+          @if (employees().length === 0) {
+            <div class="empty-state"><strong>No employees found</strong><p>The first Administrator account is created during company implementation.</p></div>
+          } @else {
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Employee</th><th>Company title</th><th>Status</th><th>Added</th></tr></thead>
+                <tbody>
+                  @for (employee of employees(); track employee.id) {
+                    <tr>
+                      <td><strong>{{ employee.firstName }} {{ employee.lastName }}</strong><small>{{ employee.email }}</small></td>
+                      <td>{{ employee.roleTitles.join(', ') || 'No title assigned' }}</td>
+                      <td><span class="status-pill" [class.status-active]="employee.status === 'ACTIVE'">{{ employee.status }}</span></td>
+                      <td>{{ employee.createdAt | date:'mediumDate' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      </div>
+    }
+
+    @if (activeTab() === 'roles' && canReadRoles()) {
+      <div class="role-layout">
+        <section class="team-card role-directory">
+          <div class="card-heading">
+            <div>
+              <span class="page-eyebrow">Company policy</span>
+              <h2>Company titles</h2>
+            </div>
+            @if (canManageRoles()) {
+              <button class="small-action" type="button" (click)="beginNewRole()">＋ Add title</button>
+            }
+          </div>
+          <p class="section-copy">Default titles can be renamed. Add titles that match this company’s structure.</p>
+
+          <div class="role-options">
+            @for (role of roles(); track role.roleKey) {
+              <button class="role-option" type="button" [class.selected]="selectedRoleKey() === role.roleKey && !isNewRole()" (click)="selectRole(role)">
+                <span><strong>{{ role.title }}</strong><small>{{ role.defaultRole ? 'Standard title' : 'Company title' }}</small></span>
+                @if (role.roleKey === 'ADMIN') { <span class="locked-badge">Full access</span> }
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="team-card role-editor">
+          @if (isNewRole() || selectedRole()) {
+            <div class="card-heading">
+              <div>
+                <span class="page-eyebrow">{{ isNewRole() ? 'New company title' : 'Title configuration' }}</span>
+                <h2>{{ isNewRole() ? 'Add a role' : selectedRole()?.title }}</h2>
+              </div>
+            </div>
+
+            @if (!isNewRole() && selectedRole()?.roleKey === 'ADMIN') {
+              <div class="admin-lock-note">The Administrator role always has full access to this company workspace. Its permissions cannot be reduced here.</div>
+            }
+
+            @if (canManageRoles() && (isNewRole() || canEditSelectedRole())) {
+              <form #roleNgForm="ngForm" (ngSubmit)="saveRole(roleNgForm)" novalidate>
+                <div class="field-pair">
+                  <label>
+                    <span>Title name</span>
+                    <input name="roleTitle" [(ngModel)]="roleForm.title" (ngModelChange)="updateNewRoleKey($event)" required maxlength="100" />
+                  </label>
+                  <label>
+                    <span>Internal key</span>
+                    <input name="roleKey" [(ngModel)]="roleForm.roleKey" required maxlength="50" pattern="[A-Za-z][A-Za-z0-9_-]*" [readonly]="isNewRole()" />
+                  </label>
+                </div>
+                <label><span>Description</span><input name="roleDescription" [(ngModel)]="roleForm.description" maxlength="250" /></label>
+
+                <div class="permission-heading">
+                  <div><h3>Permissions</h3><p>Choose the CRM pages and actions this title can use.</p></div>
+                  <span>{{ roleForm.permissionKeys.length }} selected</span>
+                </div>
+                <div class="permission-groups">
+                  @for (group of permissionGroups(); track group.key) {
+                    <fieldset class="permission-group">
+                      <legend>{{ group.label }}</legend>
+                      @for (permission of group.permissions; track permission.key) {
+                        <label class="permission-option">
+                          <input type="checkbox" [checked]="roleForm.permissionKeys.includes(permission.key)" (change)="toggleRolePermission(permission.key, $any($event.target).checked)" />
+                          <span><strong>{{ permission.key }}</strong><small>{{ permission.description }}</small></span>
+                        </label>
+                      }
+                    </fieldset>
+                  }
+                </div>
+
+                @if (roleSuccess()) { <p class="inline-success" role="status">{{ roleSuccess() }}</p> }
+                <button class="primary-button" type="submit" [disabled]="savingRole() || roleNgForm.invalid || !roleForm.roleKey">
+                  {{ savingRole() ? 'Saving title…' : isNewRole() ? 'Create company title' : 'Save title and permissions' }}
+                </button>
+              </form>
+            } @else if (selectedRole()?.roleKey === 'ADMIN') {
+              <div class="admin-permission-summary">{{ selectedRole()?.permissionKeys?.length ?? 0 }} permissions are enabled for this Administrator title.</div>
+            } @else {
+              <div class="read-only-permissions">
+                <h3>Assigned permissions</h3>
+                @for (permission of selectedRole()?.permissionKeys ?? []; track permission) {
+                  <span>{{ permission }}</span>
+                }
+              </div>
+            }
+          } @else {
+            <div class="empty-state"><strong>Select a company title</strong><p>Choose a title to review its permissions or add a new title.</p></div>
+          }
+        </section>
+      </div>
+    }
+  }
+</section>

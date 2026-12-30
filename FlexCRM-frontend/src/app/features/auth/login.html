@@ -1,0 +1,38 @@
+<main class="auth-page">
+  <section class="auth-card login-card" aria-labelledby="login-title">
+    <div class="auth-brand">
+      <img src="/assets/flexcrm-logo.png" alt="FlexCRM" />
+    </div>
+
+    <div class="auth-content">
+      <span class="auth-eyebrow">Welcome back</span>
+      <h1 id="login-title">Sign in to FlexCRM</h1>
+      <p class="auth-intro">Employees enter their company workspace. The FlexCRM Platform Owner can leave it blank.</p>
+
+      <form #loginForm="ngForm" (ngSubmit)="submit(loginForm)" novalidate>
+        <label>
+          <span>Workspace address <small>(company employees only)</small></span>
+          <input name="tenantSlug" [(ngModel)]="form.tenantSlug" maxlength="100" autocomplete="organization" />
+        </label>
+        <label>
+          <span>Work email</span>
+          <input name="email" type="email" [(ngModel)]="form.email" required maxlength="254" autocomplete="email" />
+        </label>
+        <label>
+          <span>Password</span>
+          <input name="password" type="password" [(ngModel)]="form.password" required maxlength="72" autocomplete="current-password" />
+        </label>
+
+        @if (errorMessage()) {
+          <p class="auth-error" role="alert">{{ errorMessage() }}</p>
+        }
+
+        <button class="auth-submit" type="submit" [disabled]="submitting() || loginForm.invalid">
+          {{ submitting() ? 'Signing in…' : 'Sign in' }}
+        </button>
+      </form>
+
+      <p class="auth-switch">Need access? Contact your company administrator.</p>
+    </div>
+  </section>
+</main>

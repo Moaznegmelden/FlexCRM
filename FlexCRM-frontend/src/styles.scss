@@ -1,0 +1,82 @@
+@use './app/layout/main-layout/main-layout';
+@use './app/features/overview/overview';
+@use './app/features/leads/leads';
+@use './app/features/platform/platform-home';
+@use './app/features/auth/auth-page';
+@use './app/features/team/team-access';
+@use './app/features/directory-pages';
+
+:root {
+  color-scheme: light;
+  --page: #f4f7f5;
+  --surface: #fff;
+  --ink: #182723;
+  --ink-soft: #51625b;
+  --muted: #7a8982;
+  --line: #e2e9e4;
+  --brand-deep: #0c4b3d;
+  --brand: #08785c;
+  --brand-strong: #05664d;
+  --brand-bright: #10a779;
+  --brand-wash: #e7f5ed;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--page);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  min-width: 320px;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--page);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgba(16, 167, 121, .3);
+  outline-offset: 2px;
+}
+
+/* Keep the workspace header fixed and give every routed CRM page one shared scroll area. */
+.page-outlet {
+  display: block;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.page-outlet > * {
+  display: block;
+  min-height: max-content;
+  flex: none;
+}
+
+.page-outlet .overview-page,
+.page-outlet .leads-page,
+.page-outlet .campaigns-page,
+.page-outlet .directory-page {
+  min-height: max-content;
+  flex: none;
+  overflow: visible;
+}

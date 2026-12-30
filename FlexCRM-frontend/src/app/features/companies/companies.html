@@ -1,0 +1,46 @@
+<main class="directory-page">
+  <header class="directory-heading">
+    <div><span class="page-eyebrow">Workspace records</span><h1>Companies</h1><p>Organizations your team works with. These records belong to your company workspace.</p></div>
+    <div class="directory-count"><strong>{{ companies().length }}</strong><span>companies</span></div>
+  </header>
+
+  @if (error()) { <div class="directory-message error" role="alert">{{ error() }}</div> }
+  @if (success()) { <div class="directory-message success" role="status">{{ success() }}</div> }
+
+  @if (hasPermission('companies.create') || editingId()) {
+    <section class="directory-panel">
+      <div class="directory-panel-heading"><div><h2>{{ editingId() ? 'Edit company' : 'Add a company' }}</h2><p>Store an organization and its primary contact details.</p></div></div>
+      <form class="directory-form" #companyForm="ngForm" (ngSubmit)="submit(companyForm)">
+        <label class="field wide"><span>Company name</span><input name="name" [(ngModel)]="form.name" required maxlength="200" placeholder="Example: Northwind Traders" /></label>
+        <label class="field"><span>Industry</span><input name="industry" [(ngModel)]="form.industry" maxlength="120" placeholder="Technology" /></label>
+        <label class="field"><span>Website</span><input name="website" [(ngModel)]="form.website" maxlength="300" placeholder="https://example.com" /></label>
+        <label class="field"><span>Email</span><input name="email" [(ngModel)]="form.email" type="email" maxlength="254" placeholder="contact@example.com" /></label>
+        <label class="field"><span>Phone</span><input name="phone" [(ngModel)]="form.phone" maxlength="40" /></label>
+        <label class="field"><span>City</span><input name="city" [(ngModel)]="form.city" maxlength="120" /></label>
+        <label class="field"><span>Country</span><input name="country" [(ngModel)]="form.country" maxlength="120" /></label>
+        <div class="directory-form-actions">
+          @if (editingId()) { <button class="directory-button secondary" type="button" (click)="cancel(companyForm)">Cancel</button> }
+          <button class="directory-button primary" type="submit" [disabled]="saving() || !hasPermission(editingId() ? 'companies.update' : 'companies.create')">{{ saving() ? 'Saving…' : editingId() ? 'Save changes' : 'Add company' }}</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="directory-panel records-panel">
+    <div class="records-toolbar"><div><h2>Company directory <span>{{ filteredCompanies().length }}</span></h2><p>Search organizations saved in this workspace.</p></div><div class="records-tools"><input aria-label="Search companies" [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Search companies" /><button class="directory-button secondary" type="button" (click)="load()">Refresh</button></div></div>
+    @if (loading()) { <div class="directory-state">Loading companies…</div> }
+    @else if (filteredCompanies().length === 0) {
+      <div class="directory-state"><strong>{{ companies().length ? 'No matching companies' : 'No companies added yet' }}</strong><span>{{ companies().length ? 'Try a different search.' : 'Add the organizations your team works with. Contacts can be linked to these companies.' }}</span></div>
+    } @else {
+      <div class="directory-table-wrap"><table class="directory-table"><thead><tr><th>Company</th><th>Industry</th><th>Location</th><th>Contact details</th><th>Added</th><th>Actions</th></tr></thead><tbody>
+        @for (company of filteredCompanies(); track company.id) {
+          <tr><td><strong>{{ company.name }}</strong><small>{{ company.website || '—' }}</small></td><td>{{ company.industry || '—' }}</td><td>{{ location(company) }}</td><td>{{ company.email || company.phone || '—' }}<small>{{ company.email && company.phone ? company.phone : '' }}</small></td><td>{{ company.createdAt | date:'mediumDate' }}</td><td class="row-actions">
+            @if (hasPermission('companies.update')) { <button type="button" (click)="edit(company)">Edit</button> }
+            @if (hasPermission('companies.delete')) { <button type="button" class="danger-action" (click)="remove(company)">Delete</button> }
+            @if (!hasPermission('companies.update') && !hasPermission('companies.delete')) { <span>View only</span> }
+          </td></tr>
+        }
+      </tbody></table></div>
+    }
+  </section>
+</main>

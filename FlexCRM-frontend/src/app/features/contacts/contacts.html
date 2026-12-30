@@ -1,0 +1,518 @@
+<main class="directory-page">
+
+  <header class="directory-heading">
+    <div>
+      <span class="page-eyebrow">Workspace records</span>
+      <h1>Contacts</h1>
+      <p>People your team works with, optionally linked to a CRM company in this workspace.</p>
+    </div>
+
+
+<div class="directory-count">
+  <strong>{{ contacts().length }}</strong>
+  <span>contacts</span>
+</div>
+
+
+  </header>
+
+@if (error()) { <div class="directory-message error" role="alert">{{ error() }}</div>
+}
+
+@if (success()) { <div class="directory-message success" role="status">{{ success() }}</div>
+}
+
+@if (hasPermission('contacts.create')) {
+  <details class="directory-panel contact-create-panel">
+    <summary class="contact-create-summary">
+      <span class="contact-create-icon">+</span>
+      <span class="contact-create-copy">
+        <strong>Add a contact</strong>
+        <small>Keep a person’s details and organization together.</small>
+      </span>
+      <span class="contact-create-chevron">⌄</span>
+    </summary>
+
+    <div class="contact-create-content">
+    <form
+      class="directory-form"
+      #contactForm="ngForm"
+      (ngSubmit)="submit(contactForm)"
+    >
+    <label class="field">
+      <span>First name</span>
+      <input
+        name="firstName"
+        [(ngModel)]="form.firstName"
+        required
+        maxlength="100"
+      />
+    </label>
+
+    <label class="field">
+      <span>Last name</span>
+      <input
+        name="lastName"
+        [(ngModel)]="form.lastName"
+        required
+        maxlength="100"
+      />
+    </label>
+
+    <label class="field">
+      <span>Job title</span>
+      <input
+        name="jobTitle"
+        [(ngModel)]="form.jobTitle"
+        maxlength="120"
+        placeholder="Operations Manager"
+      />
+    </label>
+
+    <label class="field">
+      <span>Company</span>
+      <select name="companyId" [(ngModel)]="form.companyId">
+        <option [ngValue]="null">No company linked</option>
+        @for (company of companies(); track company.id) {
+          <option [value]="company.id">{{ company.name }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="field">
+      <span>Email</span>
+      <input
+        name="email"
+        [(ngModel)]="form.email"
+        type="email"
+        maxlength="254"
+        placeholder="person@example.com"
+      />
+    </label>
+
+    <label class="field">
+      <span>Phone</span>
+      <input
+        name="phone"
+        [(ngModel)]="form.phone"
+        maxlength="40"
+      />
+    </label>
+
+    <label class="field">
+      <span>Source</span>
+      <input
+        name="source"
+        [(ngModel)]="form.source"
+        maxlength="100"
+        placeholder="Referral, website…"
+      />
+    </label>
+
+    <div class="directory-form-actions">
+      <button
+        class="directory-button primary"
+        type="submit"
+        [disabled]="saving() || !hasPermission('contacts.create')"
+      >
+        {{ saving() ? 'Saving…' : 'Add contact' }}
+      </button>
+    </div>
+    </form>
+    </div>
+  </details>
+}
+
+  <section class="directory-panel records-panel">
+
+
+<div class="records-toolbar">
+  <div>
+    <h2>
+      Contact directory
+      <span>{{ filteredContacts().length }}</span>
+    </h2>
+    <p>Search people, companies, roles, and lead sources.</p>
+  </div>
+
+  <div class="records-tools">
+    <input
+      aria-label="Search contacts"
+      [value]="search()"
+      (input)="search.set($any($event.target).value)"
+      placeholder="Search contacts"
+    />
+
+    <button
+      class="directory-button secondary"
+      type="button"
+      (click)="load()"
+    >
+      Refresh
+    </button>
+  </div>
+</div>
+
+@if (loading()) {
+
+  <div class="directory-state">Loading contacts…</div>
+
+} @else if (filteredContacts().length === 0) {
+
+  <div class="directory-state">
+    <strong>
+      {{ contacts().length ? 'No matching contacts' : 'No contacts added yet' }}
+    </strong>
+
+    <span>
+      {{ contacts().length
+        ? 'Try a different search.'
+        : 'Add the people connected to your customer organizations.'
+      }}
+    </span>
+  </div>
+
+} @else {
+
+  <div class="directory-table-wrap">
+
+    <table class="directory-table">
+
+      <thead>
+        <tr>
+          <th>Contact</th>
+          <th>Company</th>
+          <th>Phone</th>
+          <th>Source</th>
+          <th>Added</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        @for (contact of filteredContacts(); track contact.id) {
+
+          <tr>
+
+            <td>
+              <strong>{{ contact.firstName }} {{ contact.lastName }}</strong>
+              <small>
+                {{ contact.jobTitle || '—' }}{{ contact.email ? ' · ' + contact.email : '' }}
+              </small>
+            </td>
+
+            <td>{{ contact.companyName || '—' }}</td>
+
+            <td>{{ contact.phone || '—' }}</td>
+
+            <td>
+              {{ contact.sourceCampaignName || contact.source || '—' }}
+
+              @if (contact.sourceCampaignName && contact.source) {
+                <small>{{ contact.source }}</small>
+              }
+            </td>
+
+            <td>{{ contact.createdAt | date:'mediumDate' }}</td>
+
+            <!-- CONTACT ACTION BUTTONS -->
+            <td class="contact-row-actions">
+
+              <div class="contact-action-buttons">
+
+                @if (contact.sourceLeadIds?.length && hasPermission('leads.read')) {
+                  <button
+                    type="button"
+                    class="contact-action-btn history-btn"
+                    (click)="toggleSourceHistory(contact)"
+                  >
+                    {{ sourceHistoryContactId() === contact.id ? 'Hide History' : 'Lead History' }}
+                  </button>
+                }
+
+                @if (hasPermission('tasks.read') || hasPermission('tasks.create')) {
+                  <button
+                    type="button"
+                    class="contact-action-btn tasks-btn"
+                    (click)="toggleTasks(contact)"
+                  >
+                    {{ tasksContactId() === contact.id ? 'Hide Tasks' : 'Tasks' }}
+                  </button>
+                }
+
+                @if (hasPermission('deals.create')) {
+                  <a
+                    class="contact-action-btn convert-btn"
+                    [routerLink]="['/deals']"
+                    [queryParams]="{ contactId: contact.id }"
+                  >
+                    Convert to Deal
+                  </a>
+                }
+
+                @if (hasPermission('contacts.update')) {
+                  <button
+                    type="button"
+                    class="contact-action-btn edit-btn"
+                    (click)="edit(contact)"
+                  >
+                    Edit
+                  </button>
+                }
+
+                @if (hasPermission('contacts.delete')) {
+                  <button
+                    type="button"
+                    class="contact-action-btn delete-btn"
+                    (click)="remove(contact)"
+                  >
+                    Delete
+                  </button>
+                }
+
+                @if (!hasPermission('contacts.update') && !hasPermission('contacts.delete')) {
+                  <span class="view-only-label">View only</span>
+                }
+
+              </div>
+
+            </td>
+
+          </tr>
+
+          <!-- INLINE CONTACT EDIT FORM -->
+          @if (editingId() === contact.id) {
+            <tr class="contact-history-row contact-edit-row">
+              <td colspan="6">
+                <section class="contact-inline-edit">
+                  <div class="directory-panel-heading">
+                    <div>
+                      <h2>Edit contact</h2>
+                      <p>Update this contact’s details without leaving the directory.</p>
+                    </div>
+                  </div>
+
+                  <form
+                    class="directory-form"
+                    #editContactForm="ngForm"
+                    (ngSubmit)="submitEdit(editContactForm)"
+                  >
+                    <label class="field">
+                      <span>First name</span>
+                      <input
+                        name="editFirstName"
+                        [(ngModel)]="editForm.firstName"
+                        required
+                        maxlength="100"
+                      />
+                    </label>
+
+                    <label class="field">
+                      <span>Last name</span>
+                      <input
+                        name="editLastName"
+                        [(ngModel)]="editForm.lastName"
+                        required
+                        maxlength="100"
+                      />
+                    </label>
+
+                    <label class="field">
+                      <span>Job title</span>
+                      <input
+                        name="editJobTitle"
+                        [(ngModel)]="editForm.jobTitle"
+                        maxlength="120"
+                        placeholder="Operations Manager"
+                      />
+                    </label>
+
+                    <label class="field">
+                      <span>Company</span>
+                      <select name="editCompanyId" [(ngModel)]="editForm.companyId">
+                        <option [ngValue]="null">No company linked</option>
+                        @for (company of companies(); track company.id) {
+                          <option [ngValue]="company.id">{{ company.name }}</option>
+                        }
+                      </select>
+                    </label>
+
+                    <label class="field">
+                      <span>Email</span>
+                      <input
+                        name="editEmail"
+                        [(ngModel)]="editForm.email"
+                        type="email"
+                        maxlength="254"
+                        placeholder="person@example.com"
+                      />
+                    </label>
+
+                    <label class="field">
+                      <span>Phone</span>
+                      <input
+                        name="editPhone"
+                        [(ngModel)]="editForm.phone"
+                        maxlength="40"
+                      />
+                    </label>
+
+                    <label class="field">
+                      <span>Source</span>
+                      <input
+                        name="editSource"
+                        [(ngModel)]="editForm.source"
+                        maxlength="100"
+                        placeholder="Referral, website…"
+                      />
+                    </label>
+
+                    <div class="directory-form-actions">
+                      <button
+                        class="directory-button secondary"
+                        type="button"
+                        (click)="cancelEdit(editContactForm)"
+                        [disabled]="saving()"
+                      >
+                        Cancel
+                      </button>
+
+                      <button
+                        class="directory-button primary"
+                        type="submit"
+                        [disabled]="saving() || !hasPermission('contacts.update')"
+                      >
+                        {{ saving() ? 'Saving…' : 'Save changes' }}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              </td>
+            </tr>
+          }
+
+          <!-- LEAD HISTORY -->
+          @if (sourceHistoryContactId() === contact.id) {
+
+            <tr class="contact-history-row">
+              <td colspan="6">
+
+                @if (sourceHistoryLoading()) {
+
+                  <p class="contact-history-state">
+                    Loading original Lead history…
+                  </p>
+
+                } @else if (sourceHistory().length === 0) {
+
+                  <p class="contact-history-state">
+                    No Lead activity history was recorded.
+                  </p>
+
+                } @else {
+
+                  <section class="contact-source-history">
+
+                    <h3>Original Lead history</h3>
+
+                    @for (lead of sourceHistory(); track lead.leadId) {
+
+                      <section class="contact-lead-history">
+
+                        <h4>{{ lead.leadName }}</h4>
+
+                        @for (cycle of lead.cycles; track cycle.id) {
+
+                          <article class="contact-history-cycle">
+
+                            <header>
+                              <strong>
+                                {{ cycle.campaignName || 'No campaign' }}
+                                ·
+                                {{ cycle.leadType === 'FRESH' ? 'Fresh Lead' : 'Cold Call' }}
+                              </strong>
+
+                              <span>{{ sourceOutcomeLabel(cycle.outcome) }}</span>
+                            </header>
+
+                            <small>
+                              Started {{ cycle.startedAt | date:'medium' }}{{ cycle.completedAt ? ' · Closed ' + (cycle.completedAt | date:'medium') : '' }}
+                            </small>
+
+                            @if (cycle.activities.length === 0) {
+
+                              <p>No actions recorded in this cycle.</p>
+
+                            } @else {
+
+                              <ul>
+                                @for (activity of cycle.activities; track activity.id) {
+
+                                  <li>
+                                    <strong>
+                                      {{ activity.activityType.replace('_', ' ') }}{{ activity.result ? ' · ' + activity.result : '' }}
+                                    </strong>
+
+                                    <small>
+                                      {{ activity.createdBy }} · {{ activity.createdAt | date:'medium' }}
+                                    </small>
+
+                                    <p>{{ activity.feedback }}</p>
+                                  </li>
+
+                                }
+                              </ul>
+
+                            }
+
+                          </article>
+
+                        }
+
+                      </section>
+
+                    }
+
+                  </section>
+
+                }
+
+              </td>
+            </tr>
+
+          }
+
+          <!-- CONTACT TASKS -->
+          @if (tasksContactId() === contact.id) {
+
+            <tr class="contact-history-row">
+              <td colspan="6">
+
+                <app-related-tasks
+                  [targetType]="'CONTACT'"
+                  [targetId]="contact.id"
+                  [canReadTasks]="hasPermission('tasks.read')"
+                  [canCreateTasks]="hasPermission('tasks.create')"
+                  [canUpdateTasks]="hasPermission('tasks.update')"
+                />
+
+              </td>
+            </tr>
+
+          }
+
+        }
+
+      </tbody>
+
+    </table>
+
+  </div>
+
+}
+
+
+  </section>
+
+</main>

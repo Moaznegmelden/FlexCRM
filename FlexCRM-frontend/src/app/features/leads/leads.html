@@ -1,0 +1,163 @@
+<main class="leads-page">
+  <header class="page-heading">
+    <div>
+      <span class="page-eyebrow">Workspace records</span>
+      <h1>Leads</h1>
+      <p>Track each lead, log sales activity, and choose when to convert a lead into a contact.</p>
+    </div>
+    <div class="heading-count"><strong>{{ cycles().length }}</strong><span>records in {{ bucketTitle() }}</span></div>
+  </header>
+
+  <nav class="lead-tabs" aria-label="Lead work queues">
+    <button type="button" [class.active]="activeBucket() === 'FRESH_LEADS'" (click)="selectBucket('FRESH_LEADS')">Fresh Leads</button>
+    <button type="button" [class.active]="activeBucket() === 'COLD_CALLS' || activeBucket() === 'PREVIOUS_CAMPAIGNS'" (click)="selectBucket('COLD_CALLS')">Cold Calls</button>
+    <button type="button" [class.active]="activeBucket() === 'DISQUALIFIED'" (click)="selectBucket('DISQUALIFIED')">Disqualified</button>
+  </nav>
+  @if (activeBucket() === 'COLD_CALLS' || activeBucket() === 'PREVIOUS_CAMPAIGNS') {
+    <nav class="lead-subtabs" aria-label="Cold call queues">
+      <button type="button" [class.active]="activeBucket() === 'COLD_CALLS'" (click)="selectBucket('COLD_CALLS')">Current Cold Calls</button>
+      <button type="button" [class.active]="activeBucket() === 'PREVIOUS_CAMPAIGNS'" (click)="selectBucket('PREVIOUS_CAMPAIGNS')">Previous Campaigns</button>
+    </nav>
+  }
+
+  <section class="lead-toolbar" aria-label="Lead tools">
+    <label class="search-box"><span aria-hidden="true">⌕</span><input type="search" name="leadSearch" placeholder="Search leads, campaign, feedback…" [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" /></label>
+    <div class="toolbar-actions">
+      @if (hasPermission('data.import-export')) {
+        <button class="button secondary" type="button" (click)="downloadTemplate()">Download template</button>
+        <button class="button secondary" type="button" [disabled]="filteredCycles().length === 0" (click)="exportLeads()">Export CSV</button>
+      }
+      @if (hasPermission('data.import-export') && hasPermission('leads.create')) {
+        <label class="button secondary file-button" [class.busy]="importing()">{{ importing() ? 'Importing…' : 'Import CSV' }}<input type="file" accept=".csv,text/csv" [disabled]="importing()" (change)="onImportSelected($event)" /></label>
+      }
+      <button class="button primary" type="button" (click)="loadLeads()" [disabled]="loading()">{{ loading() ? 'Refreshing…' : 'Refresh' }}</button>
+    </div>
+  </section>
+  @if (hasPermission('data.import-export') && hasPermission('leads.create')) {
+    <p class="import-hint">Import a UTF-8 CSV exported from Excel. The template accepts a campaign name and lead type per row.</p>
+  }
+  @if (errorMessage()) { <section class="lead-message error" role="alert">{{ errorMessage() }}</section> }
+  @if (successMessage()) { <section class="lead-message success" role="status">{{ successMessage() }}</section> }
+
+  @if (hasPermission('leads.create') && activeBucket() !== 'PREVIOUS_CAMPAIGNS' && activeBucket() !== 'DISQUALIFIED') {
+    <details class="lead-panel create-panel">
+      <summary><span class="add-icon" aria-hidden="true">+</span><span><strong>Add a lead manually</strong><small>Choose its starting queue and optionally connect it to a campaign.</small></span><span class="summary-chevron" aria-hidden="true">⌄</span></summary>
+      <form #leadForm="ngForm" (ngSubmit)="submit(leadForm)" class="lead-form">
+        <label><span>First name</span><input name="firstName" [(ngModel)]="form.firstName" required maxlength="100" autocomplete="given-name" /></label>
+        <label><span>Last name</span><input name="lastName" [(ngModel)]="form.lastName" required maxlength="100" autocomplete="family-name" /></label>
+        <label><span>Work email</span><input name="email" [(ngModel)]="form.email" type="email" maxlength="254" autocomplete="email" /></label>
+        <label><span>Company</span><input name="companyName" [(ngModel)]="form.companyName" maxlength="200" /></label>
+        <label><span>Phone</span><input name="phone" [(ngModel)]="form.phone" type="tel" maxlength="40" autocomplete="tel" /></label>
+        <label><span>Source</span><input name="source" [(ngModel)]="form.source" maxlength="100" placeholder="Website, referral…" /></label>
+        <label><span>Starting queue</span><select name="leadType" [(ngModel)]="form.leadType"><option value="FRESH">Fresh Lead</option><option value="COLD_CALL">Cold Call</option></select></label>
+        @if (hasPermission('campaigns.read')) {
+          <label><span>Campaign <small>(optional)</small></span><select name="campaignId" [(ngModel)]="form.campaignId"><option [ngValue]="null">No campaign</option>@for (campaign of campaigns(); track campaign.id) { <option [ngValue]="campaign.id">{{ campaign.name }}</option> }</select></label>
+        }
+        <div class="form-actions"><button class="button primary" type="submit" [disabled]="submitting() || leadForm.invalid">{{ submitting() ? 'Saving…' : 'Save lead' }}</button></div>
+      </form>
+    </details>
+  }
+
+  <section class="lead-panel records-panel">
+      <div class="records-heading"><div><span class="section-eyebrow">{{ activeBucket() === 'PREVIOUS_CAMPAIGNS' ? 'Campaign follow-up queue' : activeBucket() === 'DISQUALIFIED' ? 'Closed lead records' : 'Active work queue' }}</span><h2>{{ bucketTitle() }} <span>{{ filteredCycles().length }}</span></h2><p>{{ activeBucket() === 'PREVIOUS_CAMPAIGNS' ? 'Campaign leads returned after a lost deal stay linked to their original campaign.' : activeBucket() === 'DISQUALIFIED' ? 'Leads intentionally closed as unqualified stay here with the reason and full activity history.' : 'Logging an action does not move a lead. Convert it to a Contact when you decide it is ready.' }}</p></div></div>
+    @if (loading()) {
+      <div class="records-state">Loading {{ bucketTitle().toLowerCase() }}…</div>
+    } @else if (filteredCycles().length === 0) {
+      <div class="records-state empty-records"><span class="empty-icon" aria-hidden="true">◎</span><strong>{{ cycles().length === 0 ? 'Nothing in this queue yet' : 'No matching leads' }}</strong><span>{{ cycles().length === 0 ? activeBucket() === 'PREVIOUS_CAMPAIGNS' ? 'A campaign lead returns here only when a Lost deal is sent back to Leads.' : activeBucket() === 'DISQUALIFIED' ? 'Leads moved out of active work with a disqualification reason will appear here.' : 'Add a lead manually or import a CSV file to get started.' : 'Try another name, campaign, or feedback.' }}</span></div>
+    } @else {
+      <div class="table-wrap"><table>
+        <thead><tr><th>Lead</th><th>Campaign / source</th><th>Previous action</th><th>Feedback</th><th>Added</th><th>History</th><th>Action</th></tr></thead>
+        <tbody>
+          @for (cycle of filteredCycles(); track cycle.id) {
+            <tr>
+              <td><div class="lead-name"><span>{{ cycle.firstName.charAt(0) }}{{ cycle.lastName.charAt(0) }}</span><div><strong>{{ cycle.firstName }} {{ cycle.lastName }}</strong><small>{{ cycle.email || cycle.phone || 'No contact details' }}</small></div></div></td>
+              <td><div class="contact-cell"><span>{{ cycle.campaignName || 'No campaign' }}</span><small>{{ cycle.source || cycle.leadType.replace('_', ' ') }}</small></div></td>
+              <td><span class="source-pill">{{ actionLabel(cycle.latestActionType, cycle.latestActionResult) }}</span>@if (cycle.latestActionResult && cycle.latestActionType !== 'OUTCOME') { <small class="action-result">{{ actionResultLabel(cycle.latestActionResult) }}</small> }</td>
+              <td class="feedback-cell">{{ cycle.latestFeedback || 'No feedback yet' }}@if (cycle.latestActionBy) { <small>{{ cycle.latestActionBy }} · {{ cycle.latestActionAt | date:'short' }}</small> }</td>
+              <td>{{ cycle.startedAt | date:'mediumDate' }}</td>
+              <td><button class="button secondary small-button" type="button" (click)="toggleActivities(cycle)">{{ selectedCycleId() === cycle.id ? 'Hide history' : 'View history' }} <span class="history-count">{{ cycle.activityCount }}</span></button></td>
+              <td class="row-actions">
+                @if (cycle.status === 'ACTIVE') {
+                  @if (hasPermission('activities.calls.create') || hasPermission('activities.notes.create') || hasPermission('tasks.create')) {
+                    <button class="button secondary small-button" type="button" (click)="toggleActivities(cycle)">Log action</button>
+                  }
+                  @if (hasPermission('leads.update') && hasPermission('contacts.create') && hasPermission('contacts.read')) {
+                    <button class="button primary small-button" type="button" [disabled]="convertingLeadId() === cycle.leadId" (click)="prepareConversion(cycle)">{{ convertingLeadId() === cycle.leadId ? 'Checking…' : conversionLeadId() === cycle.leadId ? 'Cancel conversion' : 'Convert to Contact' }}</button>
+                  }
+                  @if (hasPermission('leads.update')) {
+                    <button class="button secondary small-button disqualify-button" type="button" (click)="toggleDisqualify(cycle)">Disqualify</button>
+                  }
+                } @else {
+                  <span class="closed-status">{{ outcomeLabel(cycle.outcome) }}</span>
+                }
+              </td>
+            </tr>
+            @if (selectedCycleId() === cycle.id) {
+              <tr class="detail-row"><td colspan="7"><div class="detail-content">
+                <section class="activity-history"><div class="detail-heading"><div><span class="section-eyebrow">Lead timeline</span><h3>Actions and feedback</h3></div><span>{{ historyActionCount() }} actions</span></div>
+                  @if (historyLoading()) { <p class="timeline-empty">Loading lead history…</p> }
+                  @else if (history().length === 0) { <p class="timeline-empty">No work history recorded for this lead yet.</p> }
+                  @else {
+                    @for (workCycle of history(); track workCycle.id) {
+                      <section class="history-cycle">
+                        <div class="history-cycle-heading"><div><strong>{{ workCycle.campaignName || 'No campaign' }} · {{ workCycle.leadType === 'FRESH' ? 'Fresh lead' : 'Cold call' }}</strong><small>Started {{ workCycle.startedAt | date:'medium' }}{{ workCycle.completedAt ? ' · Closed ' + (workCycle.completedAt | date:'medium') : '' }}</small></div><span class="source-pill">{{ outcomeLabel(workCycle.outcome) }}</span></div>
+                        @if (workCycle.activities.length === 0) { <p class="timeline-empty">No actions were recorded during this cycle.</p> }
+                        @else { <div class="timeline-list">@for (activity of workCycle.activities; track activity.id) { <article class="timeline-item"><span class="timeline-dot"></span><div><div class="timeline-meta"><strong>{{ actionLabel(activity.activityType, activity.result) }}{{ activity.result && activity.activityType !== 'OUTCOME' ? ' · ' + actionResultLabel(activity.result) : '' }}</strong><span>{{ activity.createdBy }} · {{ activity.createdAt | date:'medium' }}</span></div><p>{{ activity.feedback }}</p></div></article> }</div> }
+                      </section>
+                    }
+                  }
+                </section>
+                @if (cycle.status === 'ACTIVE') {
+                  <div class="action-forms">
+                    @if (hasPermission('activities.calls.create') || hasPermission('activities.notes.create')) {
+                      <form #activityForm="ngForm" class="action-card" (ngSubmit)="logActivity(activityForm, cycle)"><h3>Log an action</h3>
+                        <label><span>Action</span><select name="activityType" [ngModel]="activityType()" (ngModelChange)="activityType.set($event)">@if (hasPermission('activities.calls.create')) { <option value="CALL">Call</option> } @if (hasPermission('activities.notes.create')) { <option value="NOTE">Note</option> }</select></label>
+                        <label><span>Result</span><select name="activityResult" [ngModel]="activityResult()" (ngModelChange)="activityResult.set($event)"><option value="CONNECTED">Connected</option><option value="NO_ANSWER">No answer</option><option value="CALLBACK">Call back requested</option><option value="INTERESTED">Interested</option><option value="QUALIFIED">Qualified</option><option value="NOT_INTERESTED">Not interested</option><option value="BAD_NUMBER">Wrong number</option><option value="OTHER">Other</option></select><small class="result-hint">This records the action only. Use Convert to Contact when you choose to move this Lead forward.</small></label>
+                        <label><span>Feedback</span><textarea name="feedback" [ngModel]="activityFeedback()" (ngModelChange)="activityFeedback.set($event)" required maxlength="2000" rows="3" placeholder="What happened, and what should the next employee know?"></textarea></label>
+                        <button class="button primary" type="submit" [disabled]="savingAction() || activityForm.invalid">Save action</button>
+                      </form>
+                    }
+                    @if (disqualifyingCycleId() === cycle.id && hasPermission('leads.update')) {
+                      <form class="action-card disqualify-card" (ngSubmit)="disqualify(cycle)">
+                        <h3>Close as disqualified</h3>
+                        <p>This removes the lead from active queues. The reason and timeline remain available in Disqualified Leads.</p>
+                        <label><span>Reason <small>(required)</small></span><textarea name="disqualifyReason" [ngModel]="disqualifyReason()" (ngModelChange)="disqualifyReason.set($event)" required maxlength="1000" rows="3" placeholder="For example: invalid contact details, outside target market, or duplicate record."></textarea></label>
+                        <div class="disqualify-actions"><button class="button secondary small-button" type="button" (click)="toggleDisqualify(cycle)">Cancel</button><button class="button primary small-button" type="submit" [disabled]="!disqualifyReason().trim() || disqualifyingLeadId() === cycle.leadId">{{ disqualifyingLeadId() === cycle.leadId ? 'Closing…' : 'Confirm disqualification' }}</button></div>
+                      </form>
+                    }
+                  </div>
+                }
+                @if (conversionLeadId() === cycle.leadId) {
+                  <section class="conversion-panel">
+                    <div class="conversion-panel-heading"><div><span class="section-eyebrow">Lead conversion</span><h3>Check and link records</h3><p>We check email and phone for an existing Contact. Existing Lead activity stays linked for reference.</p></div></div>
+                    @if (convertingLeadId() === cycle.leadId && !conversionOptions()) { <p class="timeline-empty">Checking this workspace for possible matches…</p> }
+                    @else if (conversionOptions(); as options) {
+                      <div class="conversion-fields">
+                        <label><span>Contact</span><select name="conversionContact" [ngModel]="conversionContactChoice()" (ngModelChange)="conversionContactChoice.set($event)"><option [ngValue]="null" disabled>Choose a Contact action</option>@for (contact of options.contactMatches; track contact.id) { <option [value]="contact.id">Use {{ contact.name }}{{ contact.email ? ' · ' + contact.email : '' }}{{ contact.companyName ? ' · ' + contact.companyName : '' }}</option> }<option value="NEW">Create a new Contact from this Lead</option></select></label>
+                        @if (conversionContactChoice() && conversionContactChoice() !== 'NEW') {
+                          <div class="match-summary"><strong>Existing Contact selected</strong><span>{{ selectedConversionContact()?.email || 'No email' }} · {{ selectedConversionContact()?.phone || 'No phone' }}</span>@if (selectedConversionContact()?.companyName) { <span>Already linked to {{ selectedConversionContact()?.companyName }}. That Company link will stay unchanged.</span> }</div>
+                        }
+                        @if (cycle.companyName?.trim() && !selectedConversionContact()?.companyId) {
+                          @if (options.companyMatches.length > 0 || hasPermission('companies.create')) {
+                            <label><span>Company link <small>(optional)</small></span><select name="conversionCompany" [ngModel]="conversionCompanyChoice()" (ngModelChange)="conversionCompanyChoice.set($event); conversionCreateNewCompany.set($event === 'NEW')"><option [ngValue]="null" disabled>Choose what to do with {{ cycle.companyName }}</option>@for (company of options.companyMatches; track company.id) { <option [value]="company.id">Link existing: {{ company.name }}</option> }@if (hasPermission('companies.create')) { <option value="NEW">Create a new Company: {{ cycle.companyName }}</option> }<option value="NONE">Do not link a Company</option></select></label>
+                          } @else { <p class="match-summary">No Company match can be checked with your current role. The Contact will be created without a Company link.</p> }
+                        }
+                      </div>
+                      <div class="conversion-actions"><button class="button secondary small-button" type="button" (click)="cancelConversion()">Cancel</button><button class="button primary" type="button" [disabled]="!!convertingLeadId() || !conversionContactChoice() || (!!cycle.companyName?.trim() && !selectedConversionContact()?.companyId && !conversionCompanyChoice() && options.companyMatches.length > 0)" (click)="confirmConversion(cycle)">{{ convertingLeadId() === cycle.leadId ? 'Converting…' : 'Confirm conversion' }}</button></div>
+                    }
+                  </section>
+                }
+                @if (hasPermission('tasks.read') || hasPermission('tasks.create')) {
+                  <app-related-tasks [targetType]="'LEAD'" [targetId]="cycle.leadId"
+                    [canReadTasks]="hasPermission('tasks.read')" [canCreateTasks]="hasPermission('tasks.create')"
+                    [canUpdateTasks]="hasPermission('tasks.update')" />
+                }
+              </div></td></tr>
+            }
+          }
+        </tbody>
+      </table></div>
+      <footer class="records-footer">Showing {{ filteredCycles().length }} of {{ cycles().length }} {{ bucketTitle().toLowerCase() }}</footer>
+    }
+  </section>
+</main>

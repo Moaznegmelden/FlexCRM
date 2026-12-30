@@ -1,0 +1,159 @@
+<main class="directory-page deals-page">
+  <header class="directory-heading">
+    <div><span class="page-eyebrow">Sales pipeline</span><h1>Deals</h1><p>Track opportunities from a Contact through stages to a Won or Lost result.</p></div>
+    <div class="deal-header-actions">
+      <div class="deal-counts"><span><strong>{{ openCount() }}</strong> open</span><span><strong>{{ wonCount() }}</strong> won</span><span><strong>{{ lostCount() }}</strong> lost</span></div>
+      @if (hasPermission('pipelines.manage')) { <button class="directory-button secondary" type="button" (click)="toggleStageManager()">{{ managingStages() ? 'Close stage settings' : 'Manage stages' }}</button> }
+    </div>
+  </header>
+
+  @if (error()) { <div class="directory-message error" role="alert">{{ error() }}</div> }
+  @if (success()) { <div class="directory-message success" role="status">{{ success() }}</div> }
+
+  @if (managingStages() && hasPermission('pipelines.manage')) {
+    <section class="directory-panel pipeline-manager">
+      <div class="directory-panel-heading"><div><h2>Sales pipeline stages</h2><p>Set the steps and win probability that match this company's sales process. Won and Lost are recorded when a Deal is closed.</p></div></div>
+      <div class="pipeline-stage-list">
+        @for (stage of stages(); track stage.id; let index = $index) {
+          <article class="pipeline-stage-row" [class.inactive-stage]="!stage.active">
+            @if (editingStageId() === stage.id) {
+              <label class="field stage-name-field"><span>Stage name</span><input [ngModel]="editingStageLabel()" (ngModelChange)="editingStageLabel.set($event)" maxlength="100" /></label>
+              <label class="field stage-probability-field"><span>Win probability</span><input type="number" min="0" max="100" [ngModel]="editingStageProbability()" (ngModelChange)="editingStageProbability.set(+$event)" /><small>%</small></label>
+              <div class="pipeline-stage-actions"><button class="directory-button primary" type="button" (click)="saveStage(stage)" [disabled]="stageSaving()">Save</button><button class="directory-button secondary" type="button" (click)="cancelEditStage()">Cancel</button></div>
+            } @else {
+              <div class="pipeline-stage-label"><strong>{{ stage.label }}</strong><small>{{ stage.probability }}% win probability · {{ stage.active ? 'Active' : 'Inactive' }}</small></div>
+              <div class="pipeline-stage-actions">
+                @if (stage.active) {
+                  <button class="directory-button secondary compact-stage-action" type="button" (click)="moveStage(stage, -1)" [disabled]="stagePosition(stage) === 0 || stageSaving()" aria-label="Move stage up">↑</button>
+                  <button class="directory-button secondary compact-stage-action" type="button" (click)="moveStage(stage, 1)" [disabled]="stagePosition(stage) === stageOptions().length - 1 || stageSaving()" aria-label="Move stage down">↓</button>
+                }
+                <button class="directory-button secondary" type="button" (click)="beginEditStage(stage)">Edit</button>
+                <button class="directory-button secondary" type="button" (click)="toggleStageActive(stage)" [disabled]="stageSaving()">{{ stage.active ? 'Deactivate' : 'Restore' }}</button>
+              </div>
+            }
+          </article>
+        } @empty { <div class="directory-state compact-state">No pipeline stages were found.</div> }
+      </div>
+      <form class="pipeline-stage-create" #stageForm="ngForm" (ngSubmit)="createStage(stageForm)">
+        <label class="field stage-name-field"><span>New stage name</span><input name="newStageLabel" [ngModel]="newStageLabel()" (ngModelChange)="newStageLabel.set($event)" required maxlength="100" placeholder="For example: Technical review" /></label>
+        <label class="field stage-probability-field"><span>Win probability</span><input name="newStageProbability" type="number" min="0" max="100" [ngModel]="newStageProbability()" (ngModelChange)="newStageProbability.set(+$event)" required /><small>%</small></label>
+        <button class="directory-button primary" type="submit" [disabled]="stageSaving() || stageForm.invalid">Add stage</button>
+      </form>
+    </section>
+  }
+
+  @if (hasPermission('deals.create')) {
+    <section class="directory-panel">
+      <div class="directory-panel-heading"><div><h2>Create a Deal</h2><p>Deals are created from Contacts. Lead source and Campaign attribution carry over automatically when available.</p></div></div>
+      @if (contacts().length === 0) {
+        <div class="directory-state compact-state"><strong>No Contacts available</strong><span>Convert a Lead to a Contact or add a Contact before creating a Deal.</span></div>
+      } @else {
+        <form class="directory-form" #dealForm="ngForm" (ngSubmit)="createDeal(dealForm)">
+          <label class="field"><span>Contact</span><select name="contactId" [(ngModel)]="form.contactId" required (ngModelChange)="onContactChange($event)"><option value="">Choose a contact</option>@for (contact of contacts(); track contact.id) { <option [value]="contact.id">{{ contact.firstName }} {{ contact.lastName }}{{ contact.companyName ? ' · ' + contact.companyName : '' }}</option> }</select></label>
+          @if (selectedContactSourceLeads().length > 1) { <label class="field"><span>Lead attribution</span><select name="sourceLeadId" [(ngModel)]="form.sourceLeadId"><option value="">Use the most recent Lead</option>@for (lead of selectedContactSourceLeads(); track lead.id) { <option [value]="lead.id">{{ lead.name }}</option> }</select><small>Choose which original Lead and campaign this Deal should be attributed to.</small></label> }
+          @else if (selectedContactSourceLeads().length === 1) { <div class="field"><span>Lead attribution</span><small>This Deal will be attributed to {{ selectedContactSourceLeads()[0].name }} and its campaign.</small></div> }
+          <label class="field wide"><span>Deal name</span><input name="title" [(ngModel)]="form.title" required maxlength="200" placeholder="Example: Annual support contract" /></label>
+          <label class="field"><span>Amount</span><input name="amount" [(ngModel)]="form.amount" type="number" min="0" step="0.01" /></label>
+          <label class="field"><span>Currency</span><input name="currency" [(ngModel)]="form.currency" required minlength="3" maxlength="3" /></label>
+          <label class="field"><span>Starting stage</span><select name="stage" [(ngModel)]="form.stage" required><option value="">Choose a stage</option>@for (stage of stageOptions(); track stage.id) { <option [value]="stage.id">{{ stage.label }} · {{ stage.probability }}%</option> }</select></label>
+          <label class="field"><span>Expected close date</span><input name="expectedCloseDate" [(ngModel)]="form.expectedCloseDate" type="date" required /><small>Used to place this Deal in monthly sales forecasts.</small></label>
+          <div class="directory-form-actions"><button class="directory-button primary" type="submit" [disabled]="saving() || dealForm.invalid || stageOptions().length === 0">{{ saving() ? 'Creating…' : 'Create Deal' }}</button></div>
+        </form>
+      }
+    </section>
+  }
+
+  <section class="directory-panel records-panel">
+    <div class="records-toolbar"><div><h2>Deal pipeline <span>{{ viewMode() === 'board' ? filteredOpenDeals().length : filteredDeals().length }}</span></h2><p>{{ viewMode() === 'board' ? 'Move open opportunities between stages by dragging a card or using its stage selector.' : 'List view includes open, Won, and Lost Deals.' }}</p></div><div class="records-tools"><input aria-label="Search deals" [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Search deals" /><div class="deal-view-switch" role="group" aria-label="Deal view"><button type="button" [class.active]="viewMode() === 'board'" [attr.aria-pressed]="viewMode() === 'board'" (click)="viewMode.set('board')">Board</button><button type="button" [class.active]="viewMode() === 'list'" [attr.aria-pressed]="viewMode() === 'list'" (click)="viewMode.set('list')">List</button></div><button class="directory-button secondary" type="button" (click)="loadDeals()" [disabled]="loading()">Refresh</button></div></div>
+    @if (loading()) { <div class="directory-state">Loading deals…</div> }
+    @else if (viewMode() === 'board') {
+      @if (filteredOpenDeals().length === 0) {
+        <div class="directory-state"><strong>{{ openCount() > 0 ? 'No matching open Deals' : 'No open Deals yet' }}</strong><span>{{ openCount() > 0 ? 'Try another search or switch to List to view closed Deals.' : 'Create a Deal from a Contact to start the pipeline.' }}</span></div>
+      } @else {
+          <div class="deal-board-wrap"><div class="deal-board">
+            @for (stage of stageOptions(); track stage.id) {
+              <section class="deal-board-column" [class.drag-target]="dragTargetStageId() === stage.id" [attr.aria-label]="stage.label + ' stage'" (dragover)="allowDealDrop($event, stage.id)" (drop)="dropDealOnStage($event, stage.id)">
+                <header class="deal-board-column-heading"><div><h3>{{ stage.label }}</h3><span>{{ dealsForStage(stage.id).length }} open</span></div><strong>{{ stage.probability }}%</strong></header>
+                @if (stageAmountSummary(stage.id)) { <p class="deal-board-stage-value">{{ stageAmountSummary(stage.id) }}</p> }
+                <div class="deal-board-cards">
+                  @for (deal of dealsForStage(stage.id); track deal.id) {
+                    <article class="deal-board-card" [class.dragging]="draggedDealId() === deal.id" [draggable]="hasPermission('deals.update')" (dragstart)="beginDealDrag(deal, $event)" (dragend)="clearDealDrag()">
+                      <div class="deal-card-topline"><span>{{ deal.companyName || 'Individual contact' }}</span><span>{{ deal.stageProbability }}%</span></div>
+                      <h4>{{ deal.title }}</h4>
+                      <p class="deal-card-contact">{{ deal.contactName }}{{ deal.contactEmail ? ' · ' + deal.contactEmail : '' }}</p>
+                      <strong class="deal-card-amount">{{ deal.amount === null ? 'Amount not set' : formatCurrency(deal.amount, deal.currency) }}</strong>
+                      <small class="deal-card-close-date" [class.past-due]="isPastExpectedCloseDate(deal.expectedCloseDate)">{{ isPastExpectedCloseDate(deal.expectedCloseDate) ? 'Past due · ' : 'Expected close · ' }}{{ formatExpectedCloseDate(deal.expectedCloseDate) }}</small>
+                      @if (deal.campaignName) { <small class="deal-card-campaign">{{ deal.campaignName }}</small> }
+                      <label class="deal-card-stage"><span>Move to stage</span><select [ngModel]="deal.stage" (ngModelChange)="changeStage(deal, $event)" [disabled]="!hasPermission('deals.update')"><option [value]="deal.stage">{{ deal.stageName }}</option>@for (target of stageOptions(); track target.id) { @if (target.id !== deal.stage) { <option [value]="target.id">{{ target.label }}</option> } }</select></label>
+                      <div class="deal-card-actions"><button type="button" (click)="openActivityFromBoard(deal)">Activity</button>@if (hasPermission('deals.update')) { <button type="button" (click)="markWon(deal)" [disabled]="saving()">Won</button><button type="button" class="lost-link" (click)="openLostFormFromBoard(deal)">Lost</button> }</div>
+                    </article>
+                  } @empty { <div class="deal-board-empty">No open Deals in this stage.</div> }
+                </div>
+              </section>
+            } @empty { <div class="directory-state"><strong>No active stages</strong><span>Ask a workspace administrator to add an active Deal stage.</span></div> }
+          </div></div>
+      }
+    } @else if (filteredDeals().length === 0) { <div class="directory-state"><strong>{{ deals().length ? 'No matching deals' : 'No deals yet' }}</strong><span>{{ deals().length ? 'Try a different search.' : 'Create a deal from a Contact when the sales opportunity is ready.' }}</span></div> }
+    @else {
+      <div class="directory-table-wrap"><table class="directory-table deals-table"><thead><tr><th>Deal / Contact</th><th>Campaign / Company</th><th>Amount</th><th>Expected close</th><th>Stage</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        @for (deal of filteredDeals(); track deal.id) {
+          <tr>
+            <td><strong>{{ deal.title }}</strong><small>{{ deal.contactName }}{{ deal.contactEmail ? ' · ' + deal.contactEmail : '' }}</small></td>
+            <td>{{ deal.campaignName || 'No campaign' }}<small>{{ deal.companyName || 'No company linked' }}</small></td>
+            <td>{{ deal.amount === null ? '—' : deal.amount + ' ' + deal.currency }}</td>
+            <td><span [class.past-due]="deal.status === 'OPEN' && isPastExpectedCloseDate(deal.expectedCloseDate)">{{ formatExpectedCloseDate(deal.expectedCloseDate) }}</span>@if (deal.status === 'OPEN' && isPastExpectedCloseDate(deal.expectedCloseDate)) { <small>Past due</small> }</td>
+            <td>@if (deal.status === 'OPEN' && hasPermission('deals.update')) { <select class="stage-select" [ngModel]="deal.stage" (ngModelChange)="changeStage(deal, $event)">@for (stage of stageOptions(); track stage.id) { <option [value]="stage.id">{{ stage.label }} · {{ stage.probability }}%</option> }</select> } @else { {{ deal.stageName }} }<small>{{ deal.stageProbability }}% win probability</small></td>
+            <td><span class="deal-status" [class]="'deal-status ' + deal.status.toLowerCase()">{{ deal.status }}</span>@if (deal.closeReason) { <small>{{ deal.closeReason }}</small> }</td>
+            <td class="row-actions deal-row-actions">
+              <button type="button" (click)="toggleDetails(deal)">{{ expandedDealId() === deal.id ? 'Hide activity' : 'Activity' }}</button>
+              @if (deal.status === 'OPEN' && hasPermission('deals.update')) {
+                <button type="button" (click)="markWon(deal)">Mark Won</button>
+                <button type="button" class="danger-action" (click)="openLostForm(deal)">{{ pendingLostId() === deal.id ? 'Cancel Lost' : 'Mark Lost' }}</button>
+              }
+            </td>
+          </tr>
+          @if (pendingLostId() === deal.id) {
+            <tr class="deal-detail-row"><td colspan="7"><form class="deal-lost-form" #lostForm="ngForm" (ngSubmit)="markLost(lostForm, deal)">
+              <div><strong>Close as Lost</strong><small>Add why the opportunity was lost. You can optionally return its original Lead.</small></div>
+              <label class="field"><span>Loss reason</span><input name="lostReason" [ngModel]="lostReason()" (ngModelChange)="lostReason.set($event)" required maxlength="1000" placeholder="Budget, timing, selected another vendor…" /></label>
+              @if (deal.sourceLeadId) { <label class="return-lead-option"><input type="checkbox" [ngModel]="returningLead()" (ngModelChange)="returningLead.set($event)" name="returningLead" /><span><strong>Return the original Lead to Leads</strong><small>{{ deal.campaignName ? 'It will return to Previous Campaigns under its original campaign.' : 'It will return to Cold Calls because it has no Campaign.' }}</small></span></label> }
+              <button class="directory-button primary" type="submit" [disabled]="saving() || lostForm.invalid">{{ saving() ? 'Saving…' : 'Save Lost deal' }}</button>
+            </form></td></tr>
+          }
+          @if (expandedDealId() === deal.id) {
+            <tr class="deal-detail-row"><td colspan="7"><div class="deal-details">
+              @if (deal.status === 'OPEN' && hasPermission('deals.update')) {
+                <form class="deal-close-date-form" #closeDateForm="ngForm" (ngSubmit)="saveExpectedCloseDate(deal)">
+                  <h3>Expected close date</h3>
+                  @if (editingExpectedCloseDateId() === deal.id) {
+                    <label class="field"><span>Update forecast date</span><input name="expectedCloseDate" [ngModel]="expectedCloseDateDraft()" (ngModelChange)="expectedCloseDateDraft.set($event)" type="date" required /></label>
+                    <div class="directory-form-actions"><button class="directory-button primary" type="submit" [disabled]="saving() || closeDateForm.invalid">Save date</button><button class="directory-button secondary" type="button" (click)="cancelEditExpectedCloseDate()">Cancel</button></div>
+                  } @else {
+                    <p [class.past-due]="isPastExpectedCloseDate(deal.expectedCloseDate)">{{ formatExpectedCloseDate(deal.expectedCloseDate) }}@if (isPastExpectedCloseDate(deal.expectedCloseDate)) { <span> · Past due</span> }</p>
+                    <button class="directory-button secondary" type="button" (click)="beginEditExpectedCloseDate(deal)">{{ deal.expectedCloseDate ? 'Change date' : 'Set date' }}</button>
+                  }
+                </form>
+              }
+              <section class="deal-timeline"><div class="deal-detail-heading"><div><span class="page-eyebrow">Deal timeline</span><h3>Activities</h3></div><span>{{ activities().length }} entries</span></div>
+                @if (activities().length === 0) { <p class="directory-state compact-state">No activity has been logged for this Deal.</p> } @else { <div class="deal-activity-list">@for (activity of activities(); track activity.id) { <article><span class="deal-activity-dot"></span><div><strong>{{ activityLabel(activity) }}{{ activity.result ? ' · ' + activity.result : '' }}</strong><small>{{ activity.createdBy }} · {{ activity.createdAt | date:'medium' }}</small><p>{{ activity.feedback }}</p></div></article> }</div> }
+              </section>
+              @if (deal.status === 'OPEN' && hasPermission('deals.update')) {
+                <form class="deal-activity-form" #activityForm="ngForm" (ngSubmit)="logActivity(activityForm, deal)"><h3>Log an activity</h3>
+                  <label class="field"><span>Activity type</span><select name="activityType" [ngModel]="activityType()" (ngModelChange)="activityType.set($event)"><option value="CALL">Call</option><option value="EMAIL">Email</option><option value="MEETING">Meeting</option><option value="NOTE">Note</option></select></label>
+                  <label class="field"><span>Result (optional)</span><input name="activityResult" [ngModel]="activityResult()" (ngModelChange)="activityResult.set($event)" maxlength="40" placeholder="Connected, follow-up…" /></label>
+                  <label class="field"><span>Notes</span><textarea name="activityFeedback" [ngModel]="activityFeedback()" (ngModelChange)="activityFeedback.set($event)" required maxlength="2000" rows="3" placeholder="What happened? What is the next step?"></textarea></label>
+                  <button class="directory-button primary" type="submit" [disabled]="saving() || activityForm.invalid">{{ saving() ? 'Saving…' : 'Save activity' }}</button>
+                </form>
+              }
+              @if (hasPermission('tasks.read') || hasPermission('tasks.create')) {
+                <app-related-tasks [targetType]="'DEAL'" [targetId]="deal.id"
+                  [canReadTasks]="hasPermission('tasks.read')" [canCreateTasks]="hasPermission('tasks.create')"
+                  [canUpdateTasks]="hasPermission('tasks.update')" />
+              }
+            </div></td></tr>
+          }
+        }
+      </tbody></table></div>
+    }
+  </section>
+</main>

@@ -1,0 +1,222 @@
+<main class="overview-page">
+  <header class="page-heading">
+    <div>
+      <span class="page-eyebrow">Workspace</span>
+      <h1>Overview</h1>
+      <p>A clear view of the work and activity available to your account.</p>
+    </div>
+  </header>
+
+  @if (sessionStatus() === 'anonymous') {
+    <section class="session-message" role="status">
+      <strong>Your session is signed out.</strong>
+      <p>Sign in to load the information available to your account.</p>
+      <div class="session-links">
+        <a routerLink="/login">Sign in</a>
+        <a routerLink="/register-company">Create a company account</a>
+      </div>
+    </section>
+  } @else if (sessionStatus() === 'unavailable') {
+    <section class="session-message" role="status">
+      <strong>Workspace information could not be loaded.</strong>
+      <p>Check that the FlexCRM backend is running, then refresh this page.</p>
+    </section>
+  }
+
+  @if (sessionStatus() === 'authenticated') {
+    @if (hasAnyPermission('leads.read', 'contacts.read', 'companies.read', 'deals.read', 'tasks.read')) {
+      <section class="summary-grid" aria-label="CRM summary">
+        @if (hasPermission('leads.read')) {
+          <article class="summary-card">
+            <span>Leads</span>
+            <strong>{{ dashboardLoading() ? '…' : (dashboard()?.leadsTotal ?? '—') }}</strong>
+            <small>{{ dashboardUnavailable() ? 'Could not load company total' : 'Saved in this company workspace' }}</small>
+          </article>
+        }
+        @if (hasPermission('leads.read')) {
+          <article class="summary-card">
+            <span>New leads · 30 days</span>
+            <strong>{{ dashboardLoading() ? '…' : (dashboard()?.newLeadsLast30Days ?? '—') }}</strong>
+            <small>Compared with the previous 30 days: {{ dashboard()?.newLeadsPrevious30Days ?? '—' }}</small>
+          </article>
+        }
+        @if (hasPermission('contacts.read')) {
+          <article class="summary-card"><span>Contacts</span><strong>{{ dashboardLoading() ? '…' : (dashboard()?.contactsTotal ?? '—') }}</strong><small>Saved in this company workspace</small></article>
+        }
+        @if (hasPermission('companies.read')) {
+          <article class="summary-card"><span>Companies</span><strong>{{ dashboardLoading() ? '…' : (dashboard()?.companiesTotal ?? '—') }}</strong><small>Saved in this company workspace</small></article>
+        }
+        @if (hasPermission('deals.read')) {
+          <article class="summary-card"><span>Open deals</span><strong>{{ dashboardLoading() ? '…' : (dashboard()?.openDealsTotal ?? '—') }}</strong><small>Opportunities not yet Won or Lost</small></article>
+        }
+      </section>
+    }
+
+    <section class="overview-grid">
+      @if (hasAnyPermission('tasks.read', 'activities.calls.read', 'activities.notes.read')) {
+        <article class="panel activities-panel">
+          <div class="panel-heading">
+            <div><h2>My activities</h2><p>Tasks, calls, notes, and follow-ups assigned or visible to you.</p></div>
+            <span class="section-icon" aria-hidden="true">↗</span>
+          </div>
+          <div class="empty-state">
+            <span class="empty-mark" aria-hidden="true">✓</span>
+            <strong>Activity data will appear here</strong>
+            <p>Only activity types available to your permissions will be loaded.</p>
+          </div>
+        </article>
+      }
+
+      @if (hasAnyPermission('pipelines.read', 'pipelines.manage')) {
+        <article class="panel pipeline-panel">
+          <div class="panel-heading">
+            <div><h2>Pipeline</h2><p>Open Deals grouped by the company's stages. Forecast applies each stage probability.</p></div>
+            <span class="section-icon" aria-hidden="true">⌁</span>
+          </div>
+          @if (dashboardLoading()) {
+            <div class="analytics-empty">Loading the company's pipeline…</div>
+          } @else if (dashboardUnavailable()) {
+            <div class="analytics-empty">Pipeline data could not be loaded. Refresh the page to try again.</div>
+          } @else if ((dashboard()?.pipeline?.length ?? 0) === 0) {
+            <div class="analytics-empty"><strong>No active pipeline stages</strong><span>Ask an administrator to configure the company's Deal stages.</span></div>
+          } @else {
+            <div class="pipeline-stage-summary">
+              @for (stage of dashboard()?.pipeline ?? []; track stage.stageId) {
+                <article class="pipeline-stage-summary-row">
+                  <div class="pipeline-stage-summary-heading"><strong>{{ stage.stageName }}</strong><span>{{ stage.openDealCount }} {{ stage.openDealCount === 1 ? 'Deal' : 'Deals' }} · {{ stage.probability }}%</span></div>
+                  <div class="pipeline-stage-track" role="img" [attr.aria-label]="stage.stageName + ', ' + stage.openDealCount + ' open deals, ' + stage.probability + ' percent probability'"><span [style.width.%]="stage.probability"></span></div>
+                  @if (stage.amounts.length > 0) {
+                    <div class="pipeline-currency-totals">
+                      @for (amount of stage.amounts; track amount.currency) {
+                        <span>{{ formatCurrency(amount.openAmount, amount.currency) }} open · {{ formatCurrency(amount.weightedForecast, amount.currency) }} forecast</span>
+                      }
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+            <p class="integration-note">Forecast is open Deal amount × the company's stage probability. Probabilities are editable estimates, not AI predictions. Currency totals stay separate until exchange rates are configured.</p>
+          }
+        </article>
+      }
+
+      @if (hasAnyPermission('pipelines.read', 'pipelines.manage')) {
+        <article class="panel forecast-panel">
+          <div class="panel-heading">
+            <div><h2>Sales forecast</h2><p>Open Deals grouped by expected close month. Expected revenue uses each Deal's amount and stage probability.</p></div>
+          </div>
+          @if (dashboardLoading()) {
+            <div class="analytics-empty">Loading sales forecast…</div>
+          } @else if (dashboardUnavailable()) {
+            <div class="analytics-empty">Sales forecast could not be loaded. Refresh the page to try again.</div>
+          } @else {
+            @if ((dashboard()?.overdueDeals?.openDealCount ?? 0) > 0 || (dashboard()?.openDealsWithoutExpectedCloseDate ?? 0) > 0) {
+              <div class="forecast-alerts">
+                @if ((dashboard()?.overdueDeals?.openDealCount ?? 0) > 0) {
+                  <section class="forecast-alert overdue-forecast"><strong>{{ dashboard()?.overdueDeals?.openDealCount }} overdue open {{ dashboard()?.overdueDeals?.openDealCount === 1 ? 'Deal' : 'Deals' }}</strong><div>@for (amount of dashboard()?.overdueDeals?.amounts ?? []; track amount.currency) { <span>{{ formatCurrency(amount.openAmount, amount.currency) }} open · {{ formatCurrency(amount.weightedForecast, amount.currency) }} expected</span> }</div></section>
+                }
+                @if ((dashboard()?.openDealsWithoutExpectedCloseDate ?? 0) > 0) {
+                  <section class="forecast-alert undated-forecast"><strong>{{ dashboard()?.openDealsWithoutExpectedCloseDate }} open {{ dashboard()?.openDealsWithoutExpectedCloseDate === 1 ? 'Deal has' : 'Deals have' }} no expected close date</strong><span>Set a close date on the Deal to include it in a monthly forecast.</span></section>
+                }
+              </div>
+            }
+            @if ((dashboard()?.forecastByCloseMonth?.length ?? 0) === 0) {
+              <div class="analytics-empty"><strong>No future dated Deals</strong><span>Open Deals with an expected close date will appear here.</span></div>
+            } @else {
+              <div class="forecast-month-list">
+                @for (period of dashboard()?.forecastByCloseMonth ?? []; track period.period) {
+                  <article class="forecast-month-row">
+                    <div class="forecast-month-heading"><strong>{{ period.period }}</strong><span>{{ period.openDealCount }} open {{ period.openDealCount === 1 ? 'Deal' : 'Deals' }}</span></div>
+                    @if (period.amounts.length === 0) { <small>Deal amounts have not been entered.</small> }
+                    @for (amount of period.amounts; track amount.currency) {
+                      <div class="forecast-currency-row"><span>{{ amount.currency }} · {{ formatCurrency(amount.openAmount, amount.currency) }} open</span><strong>{{ formatCurrency(amount.weightedForecast, amount.currency) }} expected</strong></div>
+                    }
+                  </article>
+                }
+              </div>
+            }
+            <p class="integration-note">Expected revenue = Deal amount × stage probability. Currency totals stay separate; Deals without a close date are excluded from monthly periods.</p>
+          }
+        </article>
+      }
+
+      @if (hasAnyPermission('reports.read', 'reports.sales.read', 'reports.team.read')) {
+        <article class="panel analytics-panel">
+          <div class="panel-heading">
+            <div><h2>Analytics</h2><p>Lead trends from records in this company workspace.</p></div>
+          </div>
+          @if (dashboardLoading()) {
+            <div class="analytics-empty">Loading lead analytics…</div>
+          } @else if (dashboardUnavailable()) {
+            <div class="analytics-empty">Analytics could not be loaded. Refresh the page to try again.</div>
+          } @else if ((dashboard()?.leadsTotal ?? 0) === 0) {
+            <div class="analytics-empty"><strong>No lead data yet</strong><span>Add leads manually or import a CSV to start seeing trends.</span></div>
+          } @else {
+            <div class="analytics-grid">
+              <section class="analytics-chart" aria-label="Leads created per month">
+                <div class="chart-title"><strong>Leads over time</strong><span>Last 6 months</span></div>
+                <div class="month-chart">
+                  @for (point of dashboard()?.leadsByMonth ?? []; track point.month) {
+                    <div class="month-column" [attr.title]="point.total + ' leads in ' + point.month">
+                      <strong>{{ point.total }}</strong>
+                      <div class="month-bar"><span [style.height.%]="monthlyBarHeight(point.total)"></span></div>
+                      <small>{{ point.month }}</small>
+                    </div>
+                  }
+                </div>
+              </section>
+              <section class="analytics-chart source-chart" aria-label="Leads by source">
+                <div class="chart-title"><strong>Lead sources</strong><span>All leads</span></div>
+                @for (source of dashboard()?.leadsBySource ?? []; track source.source) {
+                  <div class="source-row">
+                    <div><span>{{ source.source }}</span><strong>{{ source.total }}</strong></div>
+                    <div class="source-track"><span [style.width.%]="sourceShare(source.total)"></span></div>
+                  </div>
+                }
+              </section>
+            </div>
+            <p class="integration-note">Counts are grouped by lead creation date and source. No predictive or AI scoring is used.</p>
+          }
+        </article>
+      }
+
+      @if (hasAnyPermission('activities.calls.read', 'activities.notes.read', 'tasks.read')) {
+        <article class="panel team-panel">
+          <div class="panel-heading"><div><h2>Recent activity</h2><p>Updates visible to your account.</p></div></div>
+          <div class="empty-state compact"><strong>No activity to show yet</strong><p>New updates will appear here as your team adds records.</p></div>
+        </article>
+      }
+
+      @if (hasAnyPermission('deals.read', 'tasks.read')) {
+        <article class="panel follow-up-panel">
+          <div class="panel-heading"><div><h2>My tasks</h2><p>Open tasks assigned to you, sorted by due date.</p></div>@if (hasPermission('tasks.read')) { <a class="panel-link" routerLink="/tasks">View all</a> }</div>
+          @if (!hasPermission('tasks.read')) {
+            <div class="empty-state compact"><strong>Task access is not assigned</strong><p>Ask your workspace administrator to grant Tasks permission.</p></div>
+          } @else if (tasksLoading()) {
+            <div class="analytics-empty">Loading your tasks…</div>
+          } @else if (tasksUnavailable()) {
+            <div class="analytics-empty">Your tasks could not be loaded. Refresh the page to try again.</div>
+          } @else if (myUpcomingTasks().length === 0) {
+            <div class="empty-state compact"><strong>No open tasks assigned to you</strong><p>Tasks assigned to you will appear here by due date.</p></div>
+          } @else {
+            <div class="overview-task-list">
+              @for (task of myUpcomingTasks(); track task.id) {
+                <article [class.overdue]="taskIsOverdue(task)">
+                  <span class="task-due">{{ formatDueDate(task.dueDate) }}</span>
+                  <div><strong>{{ task.title }}</strong><small>{{ task.targetName || 'General task' }} · {{ task.status.replace('_', ' ') }}</small></div>
+                  @if (taskIsOverdue(task)) { <span class="task-overdue-badge">Overdue</span> }
+                </article>
+              }
+            </div>
+          }
+        </article>
+      }
+
+      @if (!hasAnyPermission('leads.read', 'contacts.read', 'companies.read', 'deals.read', 'tasks.read', 'pipelines.read', 'pipelines.manage', 'activities.calls.read', 'activities.notes.read', 'reports.read', 'reports.sales.read', 'reports.team.read')) {
+        <article class="panel no-widgets-panel">
+          <div class="empty-state compact"><strong>No Overview sections are assigned to this account.</strong><p>Ask your workspace administrator to update your role permissions.</p></div>
+        </article>
+      }
+    </section>
+  }
+</main>

@@ -1,0 +1,63 @@
+:host {
+  display: block;
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--page);
+}
+
+.implementation-page { width: min(920px, 100%); min-height: 100dvh; margin: 0 auto; padding: 0 30px 48px; }
+
+.implementation-intro { padding: 30px 0 20px; }
+.implementation-intro h1,
+.completion-card h1 { margin: 7px 0 0; color: var(--ink); font-size: clamp(27px, 4vw, 34px); letter-spacing: -.04em; }
+.implementation-intro p,
+.completion-card > p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+.implementation-card,
+.completion-card { padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 12px 32px rgba(28, 55, 43, .045); }
+.implementation-form { display: grid; gap: 22px; }
+.form-section { display: grid; gap: 15px; }
+.section-title { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 2px; }
+.step-number { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border-radius: 9px; color: var(--brand); background: var(--brand-wash); font-size: 12px; font-weight: 800; }
+.section-title h2 { margin: 0; color: var(--ink); font-size: 16px; }
+.section-title p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.implementation-form label { display: grid; gap: 6px; color: var(--ink-soft); font-size: 11px; font-weight: 700; }
+.implementation-form input { width: 100%; min-height: 42px; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: white; font: inherit; font-size: 12px; }
+.implementation-form input:focus { border-color: var(--brand); outline: 3px solid color-mix(in srgb, var(--brand) 14%, transparent); }
+.implementation-form small { color: var(--muted); font-size: 10px; font-weight: 400; line-height: 1.5; }
+.slug-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.slug-field > span { color: var(--muted); font-family: "Cascadia Code", Consolas, monospace; font-size: 11px; }
+.field-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+
+.setup-summary { padding: 14px 15px; border: 1px solid #dcece2; border-radius: 10px; background: #f6fbf8; }
+.setup-summary strong { color: var(--ink); font-size: 11px; }
+.setup-summary p { margin: 6px 0 0; color: var(--ink-soft); font-size: 10px; line-height: 1.55; }
+.form-error { margin: 0; padding: 11px 12px; border: 1px solid #f1c8c3; border-radius: 8px; color: #9d3329; background: #fff5f3; font-size: 11px; }
+.form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 2px; }
+.completion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
+.cancel-action { padding: 10px 12px; color: var(--ink-soft); font-size: 11px; font-weight: 650; text-decoration: none; }
+.cancel-action:hover { color: var(--brand); }
+.state-card { margin-top: 28px; }
+.state-card h1 { margin: 0; color: var(--ink); font-size: 19px; }
+.state-card p { color: var(--muted); font-size: 12px; }
+.state-card a { color: var(--brand); font-weight: 700; text-decoration: none; }
+
+.completion-card { display: grid; justify-items: start; gap: 9px; margin-top: 54px; }
+.completion-icon { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 14px; color: #126849; background: #e8f5ed; font-size: 23px; font-weight: 800; }
+.completion-card h1 { font-size: 28px; }
+.completion-details { display: grid; width: 100%; gap: 0; margin: 10px 0 0; border: 1px solid var(--line); border-radius: 10px; }
+.completion-details div { display: grid; grid-template-columns: 175px minmax(0, 1fr); gap: 14px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.completion-details div:last-child { border-bottom: 0; }
+.completion-details dt { color: var(--muted); font-size: 10px; }
+.completion-details dd { margin: 0; color: var(--ink); font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
+.security-note { margin: 0 !important; padding: 10px 12px; border-radius: 8px; color: #72532a !important; background: #fcf5e8; font-size: 10px !important; }
+.session-note { margin: 0 !important; color: var(--muted) !important; font-size: 10px !important; }
+
+@media (max-width: 620px) {
+  .implementation-page { padding: 0 15px 28px; }
+  .implementation-page { padding: 0 15px 28px; }
+  .implementation-card, .completion-card { padding: 17px; }
+  .field-pair { grid-template-columns: 1fr; }
+  .completion-details div { grid-template-columns: 1fr; gap: 5px; }
+}

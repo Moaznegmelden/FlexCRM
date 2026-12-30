@@ -1,0 +1,38 @@
+<section class="related-tasks">
+  <header><div><span class="page-eyebrow">Record work</span><h3>Tasks</h3></div>@if (canReadTasks) { <span class="task-count">{{ tasks().length }}</span> }</header>
+
+  @if (error()) { <p class="related-message error" role="alert">{{ error() }}</p> }
+  @if (success()) { <p class="related-message success" role="status">{{ success() }}</p> }
+
+  @if (canReadTasks) {
+    @if (loading()) { <p class="related-empty">Loading tasks…</p> }
+    @else if (tasks().length === 0) { <p class="related-empty">No tasks are linked to this record.</p> }
+    @else {
+      <div class="related-task-list">
+        @for (task of tasks(); track task.id) {
+          <article>
+            <div class="related-task-main"><strong>{{ task.title }}</strong><small>Due {{ task.dueDate }} · {{ task.assignedToName }} · {{ task.priority }}</small>@if (task.description) { <p>{{ task.description }}</p> }</div>
+            <div class="related-task-state"><span class="task-status" [class]="task.status.toLowerCase()">{{ task.status.replace('_', ' ') }}</span>
+              @if (canUpdateTasks) { <select aria-label="Update task status" [value]="task.status" (change)="changeStatus(task, $any($event.target).value)"><option value="OPEN">Open</option><option value="IN_PROGRESS">In progress</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option></select> }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  } @else if (!canCreateTasks) {
+    <p class="related-empty">Task access is not assigned to this account.</p>
+  }
+
+  @if (canCreateTasks) {
+    <form class="related-task-form" #taskForm="ngForm" (ngSubmit)="submit(taskForm)">
+      <label><span>Task subject</span><input name="title" [(ngModel)]="form.title" required maxlength="200" placeholder="Schedule the next follow-up" /></label>
+      <div class="related-task-fields">
+        <label><span>Due date</span><input name="dueDate" type="date" [(ngModel)]="form.dueDate" required /></label>
+        <label><span>Priority</span><select name="priority" [(ngModel)]="form.priority"><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option></select></label>
+        <label><span>Assigned to</span><select name="assignedToUserId" [(ngModel)]="form.assignedToUserId" required><option value="">Choose an employee</option>@for (assignee of assignees(); track assignee.id) { <option [value]="assignee.id">{{ assignee.firstName }} {{ assignee.lastName }}</option> }</select></label>
+      </div>
+      <label><span>Notes</span><textarea name="description" [(ngModel)]="form.description" maxlength="2000" rows="2" placeholder="What should the assignee know?"></textarea></label>
+      <button class="directory-button primary" type="submit" [disabled]="saving() || taskForm.invalid || assignees().length === 0">{{ saving() ? 'Saving…' : 'Schedule task' }}</button>
+    </form>
+  }
+</section>

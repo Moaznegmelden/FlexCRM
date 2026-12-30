@@ -1,0 +1,122 @@
+<main class="platform-page implementation-page">
+  <header class="platform-header">
+    <a class="platform-brand" routerLink="/platform" aria-label="Back to FlexCRM Platform Console">
+      <span class="platform-brand-mark"><img src="/assets/flexcrm-logo.png" alt="FlexCRM" /></span>
+      <span>Platform Console</span>
+    </a>
+    <a class="back-link" routerLink="/platform">Back to control center</a>
+  </header>
+
+  @if (sessionStatus() === 'loading') {
+    <section class="implementation-card state-card"><p>Checking your Platform session…</p></section>
+  } @else if (sessionStatus() === 'unavailable') {
+    <section class="implementation-card state-card">
+      <h1>Platform Console unavailable</h1>
+      <p>Start the FlexCRM backend, then refresh this page.</p>
+    </section>
+  } @else if (completedCompany(); as company) {
+    <section class="completion-card" role="status">
+      <div class="completion-icon" aria-hidden="true">✓</div>
+      <span class="platform-eyebrow">Implementation complete</span>
+      <h1>{{ company.companyName }} is ready</h1>
+      <p>The company workspace and its first Administrator account were created.</p>
+
+      <dl class="completion-details">
+        <div><dt>Workspace address</dt><dd>{{ company.tenantSlug }}.flexcrm</dd></div>
+        <div><dt>First Administrator</dt><dd>{{ company.firstName }} {{ company.lastName }} · {{ company.email }}</dd></div>
+        <div><dt>Starting role</dt><dd>{{ company.initialRoleTitle }}</dd></div>
+      </dl>
+
+      <p class="security-note">The temporary password you entered is not shown again. Share it with the Administrator securely.</p>
+      <p class="session-note">Your Platform Owner session is still active. You only switch accounts if you choose to sign in as the company Administrator.</p>
+      <div class="completion-actions">
+        <a class="platform-action" routerLink="/platform">Continue to Platform Console</a>
+        <button class="cancel-action" type="button" (click)="prepareAdministratorSignIn(company)">Open Administrator sign-in</button>
+      </div>
+    </section>
+  } @else if (!canManageCompanies()) {
+    <section class="implementation-card state-card">
+      <h1>Company implementation access required</h1>
+      <p>Your Platform account does not have permission to create company workspaces.</p>
+      <a routerLink="/platform">Back to control center</a>
+    </section>
+  } @else {
+    <section class="implementation-intro">
+      <span class="platform-eyebrow">Customer onboarding</span>
+      <h1>Implement a company</h1>
+      <p>Create a company workspace and its first Administrator in one guided setup.</p>
+    </section>
+
+    <form class="implementation-card implementation-form" #implementationForm="ngForm" (ngSubmit)="submit(implementationForm)" novalidate>
+      <section class="form-section">
+        <div class="section-title">
+          <span class="step-number">1</span>
+          <div>
+            <h2>Company workspace</h2>
+            <p>These details identify the company inside FlexCRM.</p>
+          </div>
+        </div>
+
+        <label>
+          <span>Company name</span>
+          <input name="companyName" [(ngModel)]="form.companyName" required maxlength="200" autocomplete="organization" />
+        </label>
+        <label>
+          <span>Workspace address</span>
+          <div class="slug-field">
+            <input name="tenantSlug" [(ngModel)]="form.tenantSlug" (blur)="updateSlug()" required minlength="3" maxlength="100" pattern="[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]" autocomplete="off" />
+            <span>.flexcrm</span>
+          </div>
+          <small>Use 3–100 English letters, numbers, or hyphens. Employees will use this address when signing in.</small>
+        </label>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title">
+          <span class="step-number">2</span>
+          <div>
+            <h2>First company Administrator</h2>
+            <p>This person receives the default Administrator role for the new workspace.</p>
+          </div>
+        </div>
+
+        <div class="field-pair">
+          <label>
+            <span>First name</span>
+            <input name="firstName" [(ngModel)]="form.firstName" required maxlength="100" autocomplete="given-name" />
+          </label>
+          <label>
+            <span>Last name</span>
+            <input name="lastName" [(ngModel)]="form.lastName" required maxlength="100" autocomplete="family-name" />
+          </label>
+        </div>
+        <label>
+          <span>Work email</span>
+          <input name="email" type="email" [(ngModel)]="form.email" required maxlength="254" autocomplete="email" />
+        </label>
+        <label>
+          <span>Temporary password</span>
+          <input name="password" type="password" [(ngModel)]="form.password" required minlength="8" maxlength="72" autocomplete="new-password" />
+          <small>Use at least 8 characters, then share it with the Administrator securely.</small>
+        </label>
+      </section>
+
+      <div class="setup-summary">
+        <strong>What this setup creates</strong>
+        <p>A company workspace with default settings and standard starting roles, plus the first Administrator account.</p>
+        <p>Company Administrators can rename standard titles, add company titles, choose permissions, and create employee accounts from Team &amp; access.</p>
+      </div>
+
+      @if (errorMessage()) {
+        <p class="form-error" role="alert">{{ errorMessage() }}</p>
+      }
+
+      <footer class="form-actions">
+        <a class="cancel-action" routerLink="/platform">Cancel</a>
+        <button class="platform-action" type="submit" [disabled]="submitting() || implementationForm.invalid">
+          {{ submitting() ? 'Creating workspace…' : 'Create company workspace' }}
+        </button>
+      </footer>
+    </form>
+  }
+</main>

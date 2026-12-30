@@ -1,0 +1,190 @@
+<main class="platform-page control-center">
+  <header class="platform-header">
+    <a class="platform-brand" routerLink="/platform" aria-label="FlexCRM Platform home">
+      <span class="platform-brand-mark"><img src="/assets/flexcrm-logo.png" alt="FlexCRM" /></span>
+      <span>Platform Console</span>
+    </a>
+    @if (platformUser(); as owner) {
+      <div class="platform-account">
+        <span>{{ owner.firstName }} {{ owner.lastName }}</span>
+        <button type="button" (click)="signOut()">Sign out</button>
+      </div>
+    }
+  </header>
+
+  @if (sessionStatus() === 'loading') {
+    <section class="platform-card state-card"><p>Checking your Platform session…</p></section>
+  } @else if (sessionStatus() === 'unavailable') {
+    <section class="platform-card state-card">
+      <h1>Platform Console unavailable</h1>
+      <p>Start the FlexCRM backend, then refresh this page.</p>
+    </section>
+  } @else if (platformUser(); as owner) {
+    <section class="control-welcome">
+      <div>
+        <span class="platform-eyebrow">FlexCRM control center</span>
+        <h1>Good to see you, {{ owner.firstName }}</h1>
+        <p>Set up customer workspaces and manage the people who operate FlexCRM.</p>
+      </div>
+      @if (canManageCompanies()) {
+        <a class="platform-action" routerLink="/platform/companies/new">＋ Implement a company</a>
+      }
+    </section>
+
+    @if (companyError()) {
+      <div class="notice error-notice" role="alert">{{ companyError() }}</div>
+    }
+
+    @if (canManageCompanies() || canSupportTenantUsers()) {
+      <section class="platform-metrics" aria-label="Workspace summary">
+        <article class="metric-card">
+          <span>Total workspaces</span>
+          <strong>{{ companiesLoading() ? '—' : companies().length }}</strong>
+          <small>Customer companies in this database</small>
+        </article>
+        <article class="metric-card">
+          <span>Active</span>
+          <strong>{{ companiesLoading() ? '—' : activeCompanyCount() }}</strong>
+          <small>Workspaces available to employees</small>
+        </article>
+        <article class="metric-card needs-review-metric">
+          <span>Pending / suspended</span>
+          <strong>{{ companiesLoading() ? '—' : attentionCompanyCount() }}</strong>
+          <small>Workspaces that are not active</small>
+          <button type="button" class="metric-queue-button" (click)="toggleNeedsReview()" [attr.aria-expanded]="needsReviewOpen()" aria-controls="needs-review-panel">
+            {{ needsReviewOpen() ? 'Close status list' : 'Manage statuses' }}
+          </button>
+        </article>
+      </section>
+    }
+
+    <section class="control-grid">
+      @if (canManageCompanies()) {
+        <article class="platform-card company-directory" id="company-directory">
+          <div class="card-heading">
+            <div>
+              <span class="platform-eyebrow">Customer workspaces</span>
+              <h2>Companies</h2>
+            </div>
+            <a class="text-action" routerLink="/platform/companies/new">＋ New implementation</a>
+          </div>
+
+          @if (companiesLoading()) {
+            <p class="empty-state">Loading company workspaces…</p>
+          } @else if (companies().length === 0) {
+            <div class="empty-directory">
+              <span aria-hidden="true">＋</span>
+              <strong>No company workspaces yet</strong>
+              <p>Start an implementation to create a company and its first Administrator account.</p>
+              <a class="platform-action" routerLink="/platform/companies/new">Implement your first company</a>
+            </div>
+          } @else {
+            <div class="company-table-wrap">
+              <table class="company-table">
+                <thead>
+                  <tr><th>Company</th><th>Workspace address</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  @for (company of companies(); track company.id) {
+                    <tr>
+                      <td>{{ company.name }}</td>
+                      <td><code>{{ company.slug }}.flexcrm</code></td>
+                      <td><span class="status-pill" [class.status-active]="company.status === 'ACTIVE'" [class.status-pending]="company.status === 'PENDING'" [class.status-suspended]="company.status === 'SUSPENDED'" [class.status-closed]="company.status === 'CLOSED'">{{ statusLabel(company.status) }}</span></td>
+                      <td>
+                        @if (company.status === 'PENDING' || company.status === 'SUSPENDED') {
+                          <button type="button" class="review-button" (click)="openReviewForCompany(company)">Change status</button>
+                        } @else { <span class="muted-cell">—</span> }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </article>
+      }
+
+      <aside class="platform-tools">
+        @if (canManageCompanies()) {
+          <article class="platform-card tool-card implementation-card">
+            <div class="tool-icon" aria-hidden="true">＋</div>
+            <div>
+              <span class="platform-eyebrow">Guided setup</span>
+              <h2>Company implementation</h2>
+              <p>Create the company workspace, its default CRM settings and the first Administrator.</p>
+              <a class="platform-action" routerLink="/platform/companies/new">Start implementation</a>
+            </div>
+          </article>
+        }
+
+        @if (owner.permissions.includes('platform.users.manage') || canSupportTenantUsers()) {
+          <article class="platform-card tool-card">
+            <div class="tool-icon" aria-hidden="true">♙</div>
+            <div>
+              <span class="platform-eyebrow">People and access</span>
+              <h2>Accounts and customer support</h2>
+              <p>Manage FlexCRM Platform Staff or help an existing company create an employee account.</p>
+              <a class="platform-action secondary-action" routerLink="/platform/accounts">Open account management</a>
+            </div>
+          </article>
+        }
+      </aside>
+    </section>
+
+    @if (needsReviewOpen() && (canManageCompanies() || canSupportTenantUsers())) {
+      <section class="platform-card review-queue" id="needs-review-panel" aria-labelledby="needs-review-title">
+        <div class="card-heading review-queue-heading">
+          <div>
+            <span class="platform-eyebrow">Workspace follow-up</span>
+            <h2 id="needs-review-title">Pending and suspended workspaces <span class="queue-count">{{ companiesNeedingReview().length }}</span></h2>
+            <p>This is a status list, not a customer request queue. Pending: verify setup, then activate. Suspended: restore access or close. No request details are stored.</p>
+          </div>
+          <button type="button" class="close-queue-button" (click)="closeNeedsReview()" aria-label="Close review queue">Close ×</button>
+        </div>
+        @if (companiesNeedingReview().length === 0) {
+          <div class="queue-empty"><strong>No pending or suspended workspaces</strong><span>All workspaces are active or closed.</span></div>
+        } @else {
+          <div class="review-queue-list">
+            @for (company of companiesNeedingReview(); track company.id) {
+              <article class="review-queue-row">
+                <div class="queue-company">
+                  <strong>{{ company.name }}</strong>
+                  <code>{{ company.slug }}.flexcrm</code>
+                </div>
+                <span class="status-pill" [class.status-pending]="company.status === 'PENDING'" [class.status-suspended]="company.status === 'SUSPENDED'">{{ statusLabel(company.status) }}</span>
+                @if (canManageCompanies()) {
+                  @if (reviewingCompanyId() === company.id) {
+                    <div class="status-review">
+                      <select aria-label="New company status" [value]="reviewStatus()" (change)="reviewStatus.set($any($event.target).value)">
+                        <option value="ACTIVE">Activate</option>
+                        <option value="SUSPENDED">Suspend</option>
+                        <option value="CLOSED">Close</option>
+                      </select>
+                      <button type="button" (click)="saveCompanyStatus(company)" [disabled]="statusSaving()">{{ statusSaving() ? 'Saving…' : 'Save' }}</button>
+                      <button type="button" class="text-button" (click)="reviewingCompanyId.set(null)">Cancel</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="review-button" (click)="review(company)">Change status</button>
+                  }
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (!canManageCompanies() && !owner.permissions.includes('platform.users.manage') && !canSupportTenantUsers()) {
+      <section class="platform-card state-card">
+        <h2>Platform tools are not assigned</h2>
+        <p>Your Platform account does not have permission to manage workspaces or accounts.</p>
+      </section>
+    }
+  } @else {
+    <section class="platform-card state-card">
+      <h1>Platform Owner access required</h1>
+      <p>Sign in with a FlexCRM Platform account to open this area.</p>
+      <a routerLink="/login">Go to sign in</a>
+    </section>
+  }
+</main>
